@@ -1,4 +1,5 @@
--- REVIEW ONLY: schema inspected read-only on the intended Mila project; not applied.
+-- Reviewed against the intended Mila schema. Apply only after a private backup.
+-- Storage bucket configuration is intentionally NOT changed by SQL; use Storage API/dashboard.
 -- The existing completed-case freeze prohibits updating linked historical rows.
 -- Verify project ref fivygrmtgenoiafvfmzk, RLS/grants, existing triggers, backup,
 -- and schedule a maintenance window before an operator runs a reviewed migration.
@@ -37,9 +38,7 @@ CREATE TRIGGER mila_assignment_revision BEFORE INSERT OR UPDATE ON public.docume
  FOR EACH ROW EXECUTE FUNCTION mila_private.mila_set_assignment_revision();
 -- All future inserts/updates go through the trigger; no caller-supplied default.
 ALTER TABLE public.documents ALTER COLUMN assignment_revision DROP DEFAULT;
-UPDATE storage.buckets
- SET allowed_mime_types = array_append(allowed_mime_types,'application/xml')
- WHERE id='client-uploads' AND NOT public AND NOT ('application/xml'=ANY(allowed_mime_types));
+-- No revision assignment to existing rows via UPDATE, and no Storage table writes.
 COMMIT;
 -- Post-check: verify bucket is private; all document rows have a monotonic revision
 -- on INSERT/UPDATE; compare RLS and policies and exercise owner/cross-tenant checks.

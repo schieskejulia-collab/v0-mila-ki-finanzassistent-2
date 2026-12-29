@@ -36,7 +36,7 @@ DO $$
 BEGIN
  IF (SELECT count(*) FROM public.documents WHERE assignment_revision='1')<>3 THEN RAISE EXCEPTION 'baseline revision wrong'; END IF;
  IF EXISTS(SELECT 1 FROM public.legacy_changes) THEN RAISE EXCEPTION 'migration fired legacy history'; END IF;
- IF NOT EXISTS(SELECT 1 FROM storage.buckets WHERE id='client-uploads' AND NOT public AND allowed_mime_types=ARRAY['application/pdf','image/jpeg','image/png','image/webp','application/xml']) THEN RAISE EXCEPTION 'bucket changed unexpectedly'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM storage.buckets WHERE id='client-uploads' AND NOT public AND allowed_mime_types=ARRAY['application/pdf','image/jpeg','image/png','image/webp']) THEN RAISE EXCEPTION 'bucket changed unexpectedly'; END IF;
  IF has_schema_privilege('authenticated','mila_private','USAGE') OR has_sequence_privilege('authenticated','mila_private.mila_assignment_revision_seq','USAGE') THEN RAISE EXCEPTION 'private revision allocator exposed'; END IF;
 END $$;
 SET ROLE authenticated;
@@ -58,4 +58,4 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM public.documents WHERE id=1 AND file_name='completed.pdf' AND assignment_revision='1') THEN RAISE EXCEPTION 'historical document changed'; END IF;
 END $$;
 RESET ROLE;
-SELECT 'PASS: existing completed document untouched, private revision allocator, RLS, XML bucket and monotonic revisions' AS result;
+SELECT 'PASS: existing completed document untouched, private revision allocator, RLS, unchanged private bucket and monotonic revisions' AS result;
