@@ -136,15 +136,15 @@ export default function MandantUploadPage() {
           <p className="text-xs font-black uppercase tracking-[.16em] text-violet-600">
             Beleg nachreichen
           </p>
-          <h2 className="mt-2 text-xl font-black">Foto oder PDF senden</h2>
+          <h2 className="mt-2 text-xl font-black">Foto, PDF oder XML senden</h2>
           <p className="mt-2 text-sm font-semibold text-slate-500">
-            Die Datei wird automatisch diesem Mandanten zugeordnet. Maximal 10 MB; PDF, JPG, PNG oder WEBP.
+            Die Datei wird automatisch diesem Mandanten zugeordnet. Maximal 10 MB; PDF, JPG, PNG, WEBP oder XML.
           </p>
 
           <input
             id="client-file"
             type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp"
+            accept="application/pdf,image/jpeg,image/png,image/webp,.xml,application/xml,text/xml"
             onChange={(event) => setFile(event.target.files?.[0] || null)}
             className="mt-4 block w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm font-semibold"
           />
