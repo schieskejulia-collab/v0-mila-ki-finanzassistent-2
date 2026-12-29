@@ -1,9 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
 
-// Mila Mobile uses its own Supabase project. Never fall back to PetraPlan or a
-// retired Mila database when an old Vercel environment is still configured.
-const ACTIVE_SUPABASE_URL = 'https://avzjzxhvoahypwaosifd.supabase.co'
-const ACTIVE_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_oN-w7C31Vdn4WRLgOxioIg_IzXEtT6j'
+// Mila Supabase config comes only from Netlify environment variables.
+// No hardcoded database, no fallback to another project.
+const MILA_SUPABASE_PROJECT_REF = 'fivygrmtgenoiafvfmzk'
+
 
 const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
 const configuredKey = (
@@ -12,16 +12,16 @@ const configuredKey = (
 )?.trim()
 
 const configuredForMila = Boolean(
-  configuredUrl?.includes('avzjzxhvoahypwaosifd.supabase.co') && configuredKey
+  configuredUrl?.includes(MILA_SUPABASE_PROJECT_REF + '.supabase.co') && configuredKey
 )
 
-const supabaseUrl: string = configuredForMila && configuredUrl
-  ? configuredUrl
-  : ACTIVE_SUPABASE_URL
+if (!configuredForMila) throw new Error('Supabase-Konfiguration fehlt oder zeigt nicht auf das Mila-Projekt.'); const supabaseUrl: string = configuredUrl as string
+  
+  
 
-const supabaseAnonKey: string = configuredForMila && configuredKey
-  ? configuredKey
-  : ACTIVE_SUPABASE_PUBLISHABLE_KEY
+const supabaseAnonKey: string = configuredKey as string
+  
+  
 
 export const isSupabaseConfigured = true
 
