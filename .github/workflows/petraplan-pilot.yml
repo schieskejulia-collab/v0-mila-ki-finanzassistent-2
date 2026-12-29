@@ -37,3 +37,28 @@ jobs:
           node --test tests/petraplan-upload.test.mjs tests/petraplan-legacy-guard.test.mjs tests/petraplan-review.test.mjs tests/petraplan-preview.test.mjs tests/bridge-*.test.mjs
       - name: Next.js build (dummy configuration, no production data)
         run: pnpm build
+  migration-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_DB: mila_synthetic
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mila_synthetic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test migration against synthetic PostgreSQL only
+        env:
+          PGPASSWORD: local-ci-only
+        run: psql -h 127.0.0.1 -p 5432 -U postgres -d mila_synthetic -v ON_ERROR_STOP=1 -f tests/sql/petraplan-migration.test.sql
