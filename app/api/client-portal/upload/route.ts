@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin'
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 const MAX_NOTE_LENGTH = 2000
 const ALLOWED_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+const XML_TYPES = new Set(['application/xml', 'text/xml'])
 
 function safeName(name: string) {
   return name.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 120) || 'upload'
@@ -21,8 +22,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Datei oder Link fehlt.' }, { status: 400 })
     }
 
-    if (!ALLOWED_TYPES.has(file.type)) {
-      return NextResponse.json({ error: 'Erlaubt sind PDF, JPG, PNG oder WEBP.' }, { status: 400 })
+    // Browsers may report .xml files as text/xml; the private bucket uses application/xml.
+    const isXml = /\.xml$/i.test(file.name)
+    const contentType = isXml && XML_TYPES.has(file.type)
+      ? 'application/xml'
+      : !isXml && ALLOWED_TYPES.has(file.type) ? file.type : null
+
+    if (!contentType) {
+      return NextResponse.json({ error: 'Erlaubt sind PDF, JPG, PNG, WEBP oder XML.' }, { status: 400 })
     }
 
     if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
@@ -71,14 +78,17 @@ export async function POST(request: Request) {
       }
     }
 
-    const filename = safeName(file.name)
+    // Preserve the XML extension even if the original name must be shortened.
+    const filename = isXml
+      ? `${safeName(file.name.slice(0, -4)).slice(0, 116)}.xml`
+      : safeName(file.name)
     const storagePath = `${link.user_id}/${link.client_id}/${crypto.randomUUID()}-${filename}`
     const bytes = new Uint8Array(await file.arrayBuffer())
 
     const { error: uploadError } = await admin.storage
       .from('client-uploads')
       .upload(storagePath, bytes, {
-        contentType: file.type,
+        contentType,
         upsert: false,
         cacheControl: '0',
       })
