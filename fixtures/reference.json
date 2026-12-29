@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "scope": {
+    "actorId": "e2e-synthetic-user",
+    "clientId": "e2e-synthetic-client"
+  },
+  "revision": 1,
+  "verifiedAt": "2026-12-28T15:00:00.000Z",
+  "historyConfirmed": true,
+  "buyer": {
+    "name": "Musterkaeufer NUR TEST",
+    "identifiers": [
+      {
+        "kind": "legal:0060",
+        "value": "000000002"
+      }
+    ],
+    "verificationRef": "SYNTHETIC-E2E-MANUAL-SPEC-NOT-REAL-IDENTITY"
+  },
+  "suppliers": [
+    {
+      "id": "test-supplier",
+      "name": "Musterlieferant NUR TEST",
+      "identifiers": [
+        {
+          "kind": "legal:0060",
+          "value": "000000001"
+        }
+      ],
+      "contactEntityId": "test-contact",
+      "accounts": [
+        {
+          "iban": "DE79000000001234567890",
+          "payeeName": "Musterlieferant NUR TEST",
+          "verificationRef": "SYNTHETIC-E2E-PUBLIC-NONEXISTENT-BANK-FIXTURE"
+        }
+      ],
+      "verificationRef": "SYNTHETIC-E2E-MANUAL-SPEC-NOT-REAL-IDENTITY"
+    }
+  ],
+  "orders": [
+    {
+      "id": "E2E-PO-UBL",
+      "supplierId": "test-supplier",
+      "projectEntityId": "test-project",
+      "projectName": "Lokale Testbestellung",
+      "amount": "119",
+      "currency": "EUR",
+      "status": "invoice_expected",
+      "verificationRef": "SYNTHETIC-E2E-ORDER-SPEC"
+    },
+    {
+      "id": "E2E-PO-CII",
+      "supplierId": "test-supplier",
+      "projectEntityId": "test-project",
+      "projectName": "Lokale Testbestellung",
+      "amount": "119",
+      "currency": "EUR",
+      "status": "invoice_expected",
+      "verificationRef": "SYNTHETIC-E2E-ORDER-SPEC"
+    }
+  ],
+  "history": []
+}

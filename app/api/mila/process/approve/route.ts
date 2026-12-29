@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { requireSupabaseUser } from "@/lib/supabase-server"
+import { legacyRoutePaused } from '@/lib/mila-core/petraplan-flags.mjs'
 
 interface ApprovalRequestBody {
   caseId?: string
@@ -8,6 +9,9 @@ interface ApprovalRequestBody {
 }
 
 export async function POST(req: Request) {
+  // In the explicitly enabled local proof pilot, generic approval/handoff cannot bypass the hash gate.
+  if (legacyRoutePaused()) return NextResponse.json({ success: false, code: 'PETRAPLAN_LOCAL_GATE_REQUIRED', releaseAllowed: false }, { status: 409, headers: { 'Cache-Control': 'no-store' } })
+
   try {
     const { client, user, error: authError } = await requireSupabaseUser(req)
 

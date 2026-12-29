@@ -1,0 +1,37 @@
+name: Mila PetraPlan pilot (no deployment)
+on:
+  push:
+    branches: [feature/mila-petraplan-pilot]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: https://fivygrmtgenoiafvfmzk.supabase.co.invalid
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: pilot-build-only-not-a-real-key
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: pilot-build-only-not-a-real-key
+      SUPABASE_SERVICE_ROLE_KEY: pilot-build-only-not-a-real-service-key
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - name: Synthetic integration regression
+        run: |
+          export TEST_PETRAPLAN_ROOT="$PWD/petraplan-worker"
+          export TEST_PETRAPLAN_PYTHON="$(command -v python)"
+          node --test tests/petraplan-upload.test.mjs tests/petraplan-legacy-guard.test.mjs tests/petraplan-review.test.mjs tests/petraplan-preview.test.mjs tests/bridge-*.test.mjs
+      - name: Next.js build (dummy configuration, no production data)
+        run: pnpm build

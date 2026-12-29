@@ -38,7 +38,7 @@ export async function GET(request: Request) {
 
     const { data: signed, error: signedError } = await admin.storage
       .from('client-uploads')
-      .createSignedUrl(String(document.file_url), 60 * 5, { download: false })
+      .createSignedUrl(String(document.file_url), 60 * 5, { download: /\.xml$/i.test(String(document.file_name || '')) })
 
     if (signedError || !signed?.signedUrl) {
       return NextResponse.json({ error: 'Datei konnte nicht geöffnet werden.' }, { status: 500 })
