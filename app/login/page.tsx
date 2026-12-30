@@ -83,7 +83,7 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-[#fbf9ff] p-4 text-slate-950">
       <section className="w-full max-w-md rounded-[2rem] bg-white p-6 shadow-sm">
         <p className="text-xs font-black uppercase tracking-[0.2em] text-violet-500">
-          Mila · Finanzen und Behörden im Blick
+          Mila · Finanzassistent
         </p>
 
         <h1 className="mt-3 text-3xl font-black">
@@ -93,7 +93,7 @@ export default function LoginPage() {
         </h1>
 
         <p className="mt-2 text-sm text-slate-500">
-          Melde dich an. Danach zeigt dir Mila in Ruhe, was gerade wichtig ist.
+          Melde dich an, um auf deine geschäftlichen Vorgänge und Akten zuzugreifen.
         </p>
 
         <div className="mt-6 space-y-4">

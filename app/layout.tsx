@@ -16,9 +16,9 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-  title: 'Mila – Finanzen und Behörden im Blick',
+  title: 'Mila – Finanzassistent',
   description:
-    'Mila hilft dir, Zahlungen, Bescheide, Fristen und offene Fragen zu sortieren – wenn dein Kopf schon voll ist.',
+    'Geschäftliche Vorgänge, Belege und Übergaben nachvollziehbar vorbereiten.',
   generator: 'v0.app',
   manifest: '/manifest.json',
   appleWebApp: {

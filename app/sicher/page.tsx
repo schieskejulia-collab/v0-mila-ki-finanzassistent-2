@@ -3,8 +3,7 @@
 import Link from 'next/link'
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, CircleHelp, FileText, HeartHandshake, Ruler, WalletCards } from 'lucide-react'
-import { MorningBriefing } from '@/components/ui/morning-briefing'
+import { ArrowRight, CircleHelp, FileText, HeartHandshake, Ruler, WalletCards, FolderOpen, FileCheck } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 
 export default function SafeWorkspaceStart() {
@@ -22,39 +21,44 @@ export default function SafeWorkspaceStart() {
   return (
     <main className="min-h-screen bg-gradient-to-b from-violet-50 via-[#fffafd] to-white px-4 py-7 text-slate-950">
       <div className="mx-auto max-w-md">
-        <MorningBriefing />
+        <header className="rounded-[1.8rem] bg-violet-600 p-5 text-white">
+          <h1 className="text-2xl font-black">Mila – Finanzassistent</h1>
+          <p className="mt-2 text-sm text-violet-100">Vorgänge, Belege und Übergaben für die aktive Akte.</p>
+        </header>
 
         <section className="mt-6">
-          <h2 className="px-1 text-lg font-black">Wobei brauchst du Mila?</h2>
+          <h2 className="px-1 text-lg font-black">Arbeitsbereich</h2>
           <div className="mt-3 grid gap-3">
             <ActionLink
-              href="/aufmass"
-              icon={<Ruler className="h-5 w-5" />}
-              title="Aufmaß erfassen"
-              text="Wand messen, Öffnungen abziehen und die Nettofläche nachvollziehbar berechnen."
+              href="/jetzt"
+              icon={<FolderOpen className="h-5 w-5" />}
+              title="Vorgänge bearbeiten"
+              text="Eingänge und offene Arbeitsschritte zur aktiven Akte."
               color="emerald"
             />
             <ActionLink
               href="/buchungen"
               icon={<WalletCards className="h-5 w-5" />}
-              title="Meine Finanzen ansehen"
-              text="Was kommt rein, was geht raus und was bleibt noch?"
+              title="Finanzübersicht"
+              text="Erfasste Einnahmen, Ausgaben und offene Verpflichtungen."
               color="violet"
             />
             <ActionLink
               href="/neue-buchungen"
               icon={<FileText className="h-5 w-5" />}
-              title="Bescheid oder Schreiben hochladen"
-              text="Mila hilft dir, Beträge, Fristen und offene Punkte zu finden."
+              title="Belege und E-Rechnungen hochladen"
+              text="Dokumente zur aktiven Akte erfassen."
               color="amber"
             />
             <ActionLink
               href="/chat"
               icon={<CircleHelp className="h-5 w-5" />}
-              title="Mila etwas fragen"
-              text="Frag so, wie du es auch einem Menschen erklären würdest."
+              title="Finanzassistent fragen"
+              text="Fachliche Fragen zu Vorgängen, Belegen und Übergaben."
               color="pink"
             />
+            <ActionLink href="/uebergaben" icon={<FileCheck className="h-5 w-5" />} title="Übergaben" text="Unterlagen für die fachliche Prüfung vorbereiten." color="violet" />
+            <ActionLink href="/aufmass" icon={<Ruler className="h-5 w-5" />} title="Aufmaß erfassen" text="Flächen nachvollziehbar berechnen." color="emerald" />
           </div>
         </section>
 
@@ -64,14 +68,14 @@ export default function SafeWorkspaceStart() {
               <HeartHandshake className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="font-black">Du kommst gerade nicht weiter?</h2>
+              <h2 className="font-black">Kontakt und Unterstützung</h2>
               <p className="mt-1 text-sm font-semibold leading-6 text-slate-500">
-                Schreib mir kurz, wobei du Hilfe brauchst. Ich schaue mit dir gemeinsam drauf.
+                Bei Fragen zur Nutzung oder zu einem Arbeitsschritt erreichst du hier den Support.
               </p>
             </div>
           </div>
           <Link href="/kontakt" className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-950 px-4 py-3.5 text-sm font-black text-white">
-            Julia um Hilfe bitten <ArrowRight className="h-4 w-4" />
+            Julia kontaktieren <ArrowRight className="h-4 w-4" />
           </Link>
         </section>
 
