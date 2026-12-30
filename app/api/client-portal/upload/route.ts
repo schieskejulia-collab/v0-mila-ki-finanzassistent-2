@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { clientUploadContentType, hasSafeXmlEnvelope } from '@/lib/client-portal-upload'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 const MAX_NOTE_LENGTH = 2000
-const ALLOWED_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
-const XML_TYPES = new Set(['application/xml', 'text/xml'])
 
 function safeName(name: string) {
   return name.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 120) || 'upload'
@@ -24,9 +23,7 @@ export async function POST(request: Request) {
 
     // Browsers may report .xml files as text/xml; the private bucket uses application/xml.
     const isXml = /\.xml$/i.test(file.name)
-    const contentType = isXml && XML_TYPES.has(file.type)
-      ? 'application/xml'
-      : !isXml && ALLOWED_TYPES.has(file.type) ? file.type : null
+    const contentType = clientUploadContentType(file.name, file.type)
 
     if (!contentType) {
       return NextResponse.json({ error: 'Erlaubt sind PDF, JPG, PNG, WEBP oder XML.' }, { status: 400 })
@@ -84,6 +81,9 @@ export async function POST(request: Request) {
       : safeName(file.name)
     const storagePath = `${link.user_id}/${link.client_id}/${crypto.randomUUID()}-${filename}`
     const bytes = new Uint8Array(await file.arrayBuffer())
+    if (isXml && !hasSafeXmlEnvelope(bytes)) {
+      return NextResponse.json({ error: 'XML-Datei nicht lesbar oder nicht zulässig. Unterstützt werden UTF-8 und UTF-16 ohne DTD/Entity-Definitionen.' }, { status: 400 })
+    }
 
     const { error: uploadError } = await admin.storage
       .from('client-uploads')
@@ -171,3 +171,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error?.message || 'Upload konnte nicht verarbeitet werden.' }, { status: 500 })
   }
 }
+
