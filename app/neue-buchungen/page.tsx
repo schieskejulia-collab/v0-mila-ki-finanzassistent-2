@@ -52,23 +52,40 @@ export default function NeueBuchungPage(){
  async function reviewStack(){
   if(!files.length)return
   setError('');setReviewing(true);setReviewProgress('Mila erstellt sichere Vorschläge …')
-  const next=files.map(fromFilename);setSuggestions(next)
-  for(let index=0;index<files.length;index+=1){
-   const file=files[index]
-   setReviewProgress(`Unterlage ${index+1} von ${files.length} wird geprüft …`)
-   if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf'))continue
-   try{
-    const form=new FormData();form.set('file',file)
-    const response=await fetch('/api/mila/scan-document',{method:'POST',body:form})
-    const result=await response.json().catch(()=>({}))
+  try {
+   const {data:initial,error:initialError}=await supabase.auth.getSession()
+   const owner=initial.session?.user.id
+   if(initialError||!owner||!initial.session?.access_token||getActiveClientId()!==clientId)throw new Error('Bitte erneut anmelden und die aktive Akte auswählen.')
+   async function currentToken(){
+    const {data,error}=await supabase.auth.getSession()
+    if(error||data.session?.user.id!==owner||!data.session?.access_token||getActiveClientId()!==clientId)throw new Error('Konto oder Akte wurde gewechselt. Bitte den Scan neu starten.')
+    return data.session.access_token
+   }
+   const next=files.map(fromFilename);setSuggestions(next)
+   for(let index=0;index<files.length;index+=1){
+    const file=files[index]
+    setReviewProgress(`Unterlage ${index+1} von ${files.length} wird geprüft …`)
+    if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf'))continue
+    const token=await currentToken()
+    let response:Response
+    let result:any
+    try{
+     const form=new FormData();form.set('file',file)
+     response=await fetch('/api/mila/scan-document',{method:'POST',headers:{Authorization:`Bearer ${token}`},body:form})
+     result=await response.json().catch(()=>({}))
+    }catch{ continue /* Der sichere Dateinamen-Vorschlag bleibt erhalten. */ }
+    await currentToken()
+    if(response.status===401)throw new Error('Sitzung konnte nicht geprüft werden. Bitte erneut anmelden.')
     if(!response.ok||!result?.success)continue
     const data=result.data||{}
     next[index]={title:String(data.title||next[index].title),partner:String(data.vendor||''),type:normalizeDocumentType(String(data.documentType||'')),documentDate:'',note:String(data.note||'PDF automatisch ausgelesen. Dokumentdatum bitte prüfen.'),source:'pdf',needsReview:true}
     setSuggestions([...next])
-   }catch{ /* Der sichere Dateinamen-Vorschlag bleibt erhalten. */ }
-  }
-  setReviewProgress('Vorschläge bereit. Prüfe gelb markierte Unterlagen vor dem Übernehmen.')
-  setReviewing(false)
+   }
+   await currentToken()
+   setReviewProgress('Vorschläge bereit. Prüfe gelb markierte Unterlagen vor dem Übernehmen.')
+  }catch(e){
+   setSuggestions([]);setReviewProgress('');setError(e instanceof Error?e.message:'Sitzung konnte nicht geprüft werden.')
+  }finally{setReviewing(false)}
  }
  function updateSuggestion(index:number,patch:Partial<DocumentSuggestion>){setSuggestions(current=>current.map((item,itemIndex)=>{if(itemIndex!==index)return item;const next={...item,...patch};const quality=checkDocumentQuality({title:next.title,partner:next.partner,type:next.type,document_date:next.documentDate,file_name:files[index]?.name||'',file_url:'pending'});return{...next,needsReview:!quality.ok}}))}
  async function upload(){
@@ -119,7 +136,7 @@ export default function NeueBuchungPage(){
  return <main className="min-h-screen bg-[#f8f7fb] px-4 pb-28 pt-6 text-slate-950 sm:px-6 lg:px-8 lg:pb-10"><div className="mx-auto max-w-4xl"><header className="border-b border-slate-200 pb-5"><p className="text-[11px] font-black uppercase tracking-[.18em] text-violet-600">Unterlagen-Eingang</p><h1 className="mt-1 text-3xl font-black lg:text-4xl">Unterlagen-Stapel hochladen</h1><p className="mt-2 text-sm font-semibold text-slate-500">Akte <span className="font-black text-slate-800">{clientName}</span> · Originale bleiben unverändert und landen vollständig in genau einem Vorgang.</p></header>
  {error&&<p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}{notice&&<p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-bold text-emerald-700">{notice}</p>}
  <section className="mt-6 grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]"><aside className="rounded-2xl border bg-white p-4 shadow-sm"><p className="text-[10px] font-black uppercase tracking-[.16em] text-slate-400">Zu welchem Vorgang?</p><select value={caseId} onChange={e=>setCaseId(e.target.value)} className="mt-3 w-full rounded-xl border p-3 text-sm font-bold"><option value="">Neuen Vorgang aus Upload erstellen</option>{cases.filter(i=>i.status!=='done').map(i=><option key={i.id} value={i.id}>{i.subject}</option>)}</select><div className="mt-4 rounded-xl bg-violet-50 p-3 text-xs font-semibold leading-5 text-violet-800">{selected?'Der gesamte Stapel bleibt im gewählten Vorgang zusammen.':'Mila erstellt genau einen neuen Vorgang für den gesamten Stapel.'}</div><p className="mt-3 text-[10px] font-semibold leading-4 text-slate-400">Mila bildet vor dem Speichern einen SHA-256-Fingerabdruck. Identischer Dateiinhalt wird weder innerhalb des Stapels noch später in derselben Akte doppelt abgelegt.</p><p className="mt-2 text-[10px] font-semibold leading-4 text-slate-400">Wenn ein Upload technisch scheitert, entfernt Mila den begonnenen Stapel wieder – keine halben Vorgänge.</p></aside>
- <section className="rounded-2xl border bg-white p-5 shadow-sm"><label className="flex min-h-52 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/30 p-6 text-center hover:bg-violet-50"><Upload className="h-9 w-9 text-violet-600"/><p className="mt-3 text-lg font-black">Dateien auswählen</p><p className="mt-1 text-xs font-semibold text-slate-500">Mehrere Bilder oder PDFs auf einmal · max. 10 MB je Datei</p><input type="file" multiple accept="image/*,application/pdf" className="hidden" onChange={e=>{setFiles(Array.from(e.target.files||[]));setSuggestions([]);setReviewProgress('')}}/></label>
+ <section className="rounded-2xl border bg-white p-5 shadow-sm"><label className="flex min-h-52 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/30 p-6 text-center hover:bg-violet-50"><Upload className="h-9 w-9 text-violet-600"/><p className="mt-3 text-lg font-black">Dateien auswählen</p><p className="mt-1 text-xs font-semibold text-slate-500">Mehrere Bilder oder PDFs auf einmal · max. 10 MB je Datei</p><input type="file" multiple accept="image/*,application/pdf" className="hidden" onChange={e=>{setFiles(Array.from(e.target.files||[]));setSuggestions([]);setReviewProgress('')}}/></label><p className="mt-2 text-xs text-slate-500">Beim KI-Scan wird extrahierter PDF-Text an Groq gesendet. Nur dafür freigegebene Unterlagen verwenden.</p>
  {files.length>0&&<div className="mt-4 space-y-3"><div className="flex items-center justify-between"><p className="text-xs font-black uppercase tracking-[.14em] text-slate-400">{files.length} ausgewählt</p><button onClick={()=>{setFiles([]);setSuggestions([]);setReviewProgress('')}} className="text-xs font-black text-slate-500">Leeren</button></div><button onClick={()=>void reviewStack()} disabled={reviewing} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-black text-white disabled:bg-violet-200">{reviewing?<><Loader2 className="h-4 w-4 animate-spin"/>{reviewProgress}</>:<><Sparkles className="h-4 w-4"/>Stapel prüfen & Vorschläge erstellen</>}</button>{reviewProgress&&!reviewing&&<p className="rounded-xl bg-violet-50 p-3 text-xs font-bold text-violet-800">{reviewProgress}</p>}
  {suggestions.length===files.length&&suggestions.map((suggestion,index)=><article key={`${files[index].name}-${index}`} className={`rounded-xl border p-3 ${suggestion.needsReview?'border-amber-200 bg-amber-50/40':'border-emerald-200 bg-emerald-50/30'}`}><div className="flex items-start gap-2"><FileText className="mt-0.5 h-4 w-4 shrink-0 text-violet-500"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-black">{files[index].name}</p><p className="mt-1 text-[10px] font-bold text-slate-500">{suggestion.source==='pdf'?'PDF ausgelesen – Vorschlag':'Dateiname geprüft – bitte einordnen'}</p></div>{suggestion.needsReview?<AlertTriangle className="h-4 w-4 shrink-0 text-amber-600"/>:<CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600"/>}</div><div className="mt-3 grid gap-2 sm:grid-cols-2"><input value={suggestion.title} onChange={e=>updateSuggestion(index,{title:e.target.value})} aria-label="Bezeichnung" className="w-full rounded-lg border bg-white px-3 py-2 text-xs font-bold" placeholder="Bezeichnung"/><select value={suggestion.type} onChange={e=>updateSuggestion(index,{type:e.target.value})} aria-label="Dokumentart" className="w-full rounded-lg border bg-white px-3 py-2 text-xs font-bold"><option value="unterlage">Unterlage / noch unklar</option><option value="rechnung">Rechnung</option><option value="mahnung">Mahnung</option><option value="bescheid">Bescheid</option><option value="vertrag">Vertrag</option><option value="schreiben">Schreiben</option><option value="beleg">Beleg</option></select><input value={suggestion.partner} onChange={e=>updateSuggestion(index,{partner:e.target.value})} aria-label="Absender" className="w-full rounded-lg border bg-white px-3 py-2 text-xs font-bold" placeholder="Absender / Partner"/><input type="date" value={suggestion.documentDate} onChange={e=>updateSuggestion(index,{documentDate:e.target.value})} aria-label="Dokumentdatum" className="w-full rounded-lg border bg-white px-3 py-2 text-xs font-bold"/></div>{suggestion.note&&<p className="mt-2 text-[10px] font-semibold leading-4 text-slate-500">{suggestion.note}</p>}</article>)}</div>}
  <button onClick={()=>void upload()} disabled={saving||!files.length||suggestions.length!==files.length||reviewing} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-3.5 text-sm font-black text-white disabled:bg-slate-200 disabled:text-slate-400">{saving?<><Loader2 className="h-4 w-4 animate-spin"/>Mila übernimmt den Stapel…</>:<><FolderOpen className="h-4 w-4"/>Geprüften Stapel in Vorgang übernehmen</>}</button></section></section></div></main>

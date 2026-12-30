@@ -29,6 +29,8 @@ export default function SafeWorkspaceStart() {
         <section className="mt-6">
           <h2 className="px-1 text-lg font-black">Arbeitsbereich</h2>
           <div className="mt-3 grid gap-3">
+            <ActionLink href="/mandanten" icon={<FolderOpen className="h-5 w-5" />} title="Akten &amp; Mandanten" text="Akte wählen, Übernahme verwalten und Upload-Links teilen." color="violet" />
+            <ActionLink href="/eingang" icon={<FileText className="h-5 w-5" />} title="Neuer Eingang" text="Anfragen, Anrufe und neue Vorgänge erfassen." color="emerald" />
             <ActionLink
               href="/jetzt"
               icon={<FolderOpen className="h-5 w-5" />}
@@ -57,10 +59,24 @@ export default function SafeWorkspaceStart() {
               text="Fachliche Fragen zu Vorgängen, Belegen und Übergaben."
               color="pink"
             />
+            <ActionLink href="/dokumente" icon={<FileText className="h-5 w-5" />} title="Dokumente" text="Unterlagen der aktiven Akte öffnen und einordnen." color="violet" />
+            <ActionLink href="/rueckfragen" icon={<CircleHelp className="h-5 w-5" />} title="Rückfragen" text="Fehlende Angaben zu einem Vorgang klären." color="amber" />
             <ActionLink href="/uebergaben" icon={<FileCheck className="h-5 w-5" />} title="Übergaben" text="Unterlagen für die fachliche Prüfung vorbereiten." color="violet" />
             <ActionLink href="/aufmass" icon={<Ruler className="h-5 w-5" />} title="Aufmaß erfassen" text="Flächen nachvollziehbar berechnen." color="emerald" />
           </div>
         </section>
+
+        <details className="mt-5 rounded-[1.8rem] border border-violet-100 bg-white p-4 shadow-sm">
+          <summary className="cursor-pointer text-sm font-black text-slate-950">Weitere Betriebswerkzeuge</summary>
+          <p className="mt-2 text-xs font-semibold leading-5 text-slate-500">Zusatzmodule im Entwicklungsstand.</p>
+          <div className="mt-3 grid gap-3">
+            <ActionLink href="/crm" icon={<HeartHandshake className="h-5 w-5" />} title="CRM &amp; Kontakte" text="Kunden, Kontaktstatus und Wiedervorlagen." color="violet" />
+            <ActionLink href="/business/handwerk" icon={<Ruler className="h-5 w-5" />} title="Handwerk" text="Kosten und Kapazitäten kalkulieren." color="emerald" />
+            <ActionLink href="/business/handwerk/auftraege" icon={<FolderOpen className="h-5 w-5" />} title="Aufträge &amp; Angebote" text="Aufträge vorbereiten und kalkulieren." color="violet" />
+            <ActionLink href="/business/handwerk/inventar" icon={<FileCheck className="h-5 w-5" />} title="Inventar" text="Betriebsmittel, Bestand und Wartung." color="amber" />
+            <ActionLink href="/fahrtenbuch" icon={<FileText className="h-5 w-5" />} title="Fahrtenbuch" text="Fahrten und Zwecke dokumentieren." color="emerald" />
+          </div>
+        </details>
 
         <section className="mt-5 rounded-[1.8rem] border border-violet-100 bg-white p-5 shadow-sm">
           <div className="flex items-start gap-3">
