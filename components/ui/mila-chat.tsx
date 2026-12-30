@@ -2,18 +2,17 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { ACTIVE_CLIENT_KEY, getActiveClientId, supabase } from '@/lib/supabase'
+import { supabase } from '@/lib/supabase'
 import { FINANCE_ASSISTANT_NAME, FINANCE_ASSISTANT_WELCOME, FINANCE_ASSISTANT_STARTERS } from '@/lib/finance-assistant-role'
 
 type Message = {
   id: string
   role: 'user' | 'assistant'
   content: string
-  local?: boolean
 }
 
-type Scope = { userId: string; clientId: string }
-const emptyScope: Scope = { userId: '', clientId: '' }
+type Scope = { userId: string }
+const emptyScope: Scope = { userId: '' }
 
 export function MilaChat() {
   const [scope, setScope] = useState<Scope>(emptyScope)
@@ -26,11 +25,11 @@ export function MilaChat() {
   const requestRef = useRef<AbortController | null>(null)
   const chatEndRef = useRef<HTMLDivElement>(null)
 
-  // A new conversation starts on each account or client change; old localStorage
+  // A new conversation starts on each account change; old localStorage
   // chats are intentionally neither loaded nor deleted.
   function syncScope(next: Scope) {
     const current = scopeRef.current
-    if (current.userId !== next.userId || current.clientId !== next.clientId) {
+    if (current.userId !== next.userId) {
       requestRef.current?.abort()
       requestRef.current = null
       scopeRef.current = next
@@ -48,29 +47,17 @@ export function MilaChat() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return
       receivedAuthEvent = true
-      syncScope({ userId: session?.user?.id || '', clientId: session ? getActiveClientId() : '' })
+      syncScope({ userId: session?.user?.id || '' })
       setReady(true)
     })
     void supabase.auth.getSession().then(({ data: { session } }) => {
       if (!mounted || receivedAuthEvent) return
-      syncScope({ userId: session?.user?.id || '', clientId: session ? getActiveClientId() : '' })
+      syncScope({ userId: session?.user?.id || '' })
       setReady(true)
     }).catch(() => { if (mounted) setReady(true) })
-    function handleStorage(event: StorageEvent) {
-      if (event.key === ACTIVE_CLIENT_KEY || event.key === null) {
-        syncScope({ userId: scopeRef.current.userId, clientId: scopeRef.current.userId ? getActiveClientId() : '' })
-      }
-    }
-    function handleClientChange() {
-      syncScope({ userId: scopeRef.current.userId, clientId: scopeRef.current.userId ? getActiveClientId() : '' })
-    }
-    window.addEventListener('mila-active-client-change', handleClientChange)
-    window.addEventListener('storage', handleStorage)
     return () => {
       mounted = false
       subscription.unsubscribe()
-      window.removeEventListener('storage', handleStorage)
-      window.removeEventListener('mila-active-client-change', handleClientChange)
       requestRef.current?.abort()
       requestRef.current = null
     }
@@ -89,7 +76,7 @@ export function MilaChat() {
     setIsLoading(false)
   }
 
-  async function send(text: string, mode: 'chat' | 'case-overview' = 'chat') {
+  async function send(text: string) {
     const clean = text.trim()
     if (!scopeRef.current.userId || !clean || clean.length > 4000 || requestRef.current) return
     const controller = new AbortController()
@@ -101,41 +88,36 @@ export function MilaChat() {
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (controller.signal.aborted) return
-      const freshScope = { userId: session?.user?.id || '', clientId: session ? getActiveClientId() : '' }
-      if (!session || freshScope.userId !== requestedScope.userId || freshScope.clientId !== requestedScope.clientId) {
+      const freshScope = { userId: session?.user?.id || '' }
+      if (!session || freshScope.userId !== requestedScope.userId) {
         syncScope(freshScope)
-        setError('Die aktive Akte oder Sitzung hat sich geändert. Bitte starte deine Frage erneut.')
+        setError('Die Sitzung hat sich geändert. Bitte starte deine Frage erneut.')
         return
       }
-      const history = mode === 'chat' ? messages.filter((message) => !message.local).slice(-8).map(({ role, content }) => ({ role, content })) : []
-      const local = mode === 'case-overview'
-      setMessages(previous => [...previous, { id: id + '-user', role: 'user', content: clean, local }])
+      const history = messages.slice(-8).map(({ role, content }) => ({ role, content }))
+      setMessages(previous => [...previous, { id: id + '-user', role: 'user', content: clean }])
       setInput('')
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ message: clean, messages: history, clientId: requestedScope.clientId, mode }),
+        body: JSON.stringify({ message: clean, messages: history }),
         signal: controller.signal,
         cache: 'no-store',
       })
       const data = await response.json()
       if (controller.signal.aborted || scopeRef.current !== requestedScope) return
-      if (getActiveClientId() !== requestedScope.clientId) {
-        syncScope({ userId: requestedScope.userId, clientId: getActiveClientId() })
-        return
-      }
       if (!response.ok || !data.success || typeof data.reply !== 'string') {
         setError(typeof data.reply === 'string' ? data.reply : 'Die Anfrage konnte nicht verarbeitet werden.')
         setMessages(previous => previous.filter(message => message.id !== id + '-user'))
-        if (!local) setInput(clean)
+        setInput(clean)
         return
       }
-      setMessages(previous => [...previous, { id: id + '-assistant', role: 'assistant', content: data.reply, local }])
+      setMessages(previous => [...previous, { id: id + '-assistant', role: 'assistant', content: data.reply }])
     } catch {
       if (!controller.signal.aborted) {
         setError('Die Verbindung ist gerade nicht verfügbar. Bitte erneut versuchen.')
         setMessages(previous => previous.filter(message => message.id !== id + '-user'))
-        if (mode === 'chat') setInput(clean)
+        setInput(clean)
       }
     } finally {
       if (requestRef.current === controller) {
@@ -156,7 +138,7 @@ export function MilaChat() {
       <header className="flex items-center justify-between gap-3 bg-violet-600 px-5 py-5 text-white">
         <div className="min-w-0">
           <h1 className="text-xl font-black tracking-tight">{FINANCE_ASSISTANT_NAME}</h1>
-          <p className="mt-1 text-xs font-medium text-violet-100">Vorgänge · Belege · Übergaben</p>
+          <p className="mt-1 text-xs font-medium text-violet-100">E-Rechnungen · Belege</p>
         </div>
         <button type="button" onClick={reset} disabled={!messages.length && !input && !isLoading} className="shrink-0 rounded-xl bg-white/15 px-3 py-2 text-xs font-bold disabled:opacity-50">Neuer Chat</button>
       </header>
@@ -168,9 +150,8 @@ export function MilaChat() {
           <Link href="/login" className="block rounded-xl bg-violet-600 p-3 text-center text-sm font-bold text-white">Anmelden, um Mila zu nutzen</Link>
         ) : (
           <>
-            <p className="text-xs leading-5 text-slate-500">Nur eingegebener Chattext wird an den KI-Dienst (Groq) übermittelt. Keine automatischen Mandantendaten. Bitte keine vertraulichen Daten eingeben. Der Chatverlauf bleibt nur während dieser Sitzung im Fenster.</p>
+            <p className="text-xs leading-5 text-slate-500">Nur eingegebener Chattext wird an den KI-Dienst (Groq) übermittelt. Keine automatisch geladenen Konten- oder Dokumentdaten. Bitte keine vertraulichen Daten eingeben. Der Chatverlauf bleibt nur während dieser Sitzung im Fenster.</p>
             <div className="grid gap-2">
-              <button type="button" disabled={!scope.clientId || isLoading} onClick={() => void send('Übersicht zur aktiven Akte', 'case-overview')} className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm font-semibold text-violet-800 disabled:opacity-50">Übersicht zur aktiven Akte {scope.clientId ? '' : '– Akte auswählen'}</button>
               {!messages.length && FINANCE_ASSISTANT_STARTERS.map(starter => (
                 <button key={starter} type="button" disabled={isLoading} onClick={() => void send(starter)} className="rounded-xl border border-slate-200 px-4 py-3 text-left text-sm font-semibold text-slate-800 disabled:opacity-50">{starter}</button>
               ))}
@@ -178,7 +159,6 @@ export function MilaChat() {
             <div aria-live="polite" className="max-h-[55vh] space-y-3 overflow-y-auto">
               {messages.map(message => (
                 <div key={message.id} className={message.role === 'user' ? 'ml-auto w-fit max-w-[88%] rounded-2xl bg-violet-600 px-4 py-3 text-sm leading-6 text-white' : 'mr-auto w-fit max-w-[94%] rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-800'}>
-                  {message.local && message.role === 'assistant' && <p className="mb-1 text-xs font-bold text-violet-700">Aktenübersicht · direkt aus Mila</p>}
                   <p className="whitespace-pre-wrap break-words">{message.content}</p>
                 </div>
               ))}

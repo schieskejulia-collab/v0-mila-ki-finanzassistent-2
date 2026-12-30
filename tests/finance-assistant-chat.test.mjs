@@ -131,8 +131,8 @@ test('chat only keeps eight bounded user/assistant messages',()=>{
 test('active UI does not load legacy localStorage, financial store or client-controlled prompt',async()=>{
   const source=await readFile(new URL('../components/ui/mila-chat.tsx',import.meta.url),'utf8')
   for (const forbidden of ['useFinance','calculateFinanceScore','systemInstruction',"getItem('mila-chat')","setItem('mila-chat')", 'Finanzanker','Schön, dass du da bist']) assert.ok(!source.includes(forbidden))
-  assert.match(source,/filter\(\(message\) => !message\.local\)/)
+  assert.match(source,/messages\.slice\(-8\)/)
   assert.match(source,/onAuthStateChange/)
-  assert.match(source,/ACTIVE_CLIENT_KEY/)
+  for (const forbidden of ['ACTIVE_CLIENT_KEY','getActiveClientId','case-overview','clientId']) assert.ok(!source.includes(forbidden))
   assert.match(source,/requestRef\.current\?\.abort\(\)/)
 })

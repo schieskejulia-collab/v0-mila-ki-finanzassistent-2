@@ -5,9 +5,7 @@ import './globals.css'
 import { BottomNav } from '@/components/bottom-nav'
 import { LegalFooter } from '@/components/legal-footer'
 import { ThemeProvider } from '@/components/theme-provider'
-import { ClientSwitcher } from '@/components/client-switcher'
-import { NotificationBell } from '@/components/notification-bell'
-import { WorkspaceProviders } from '@/components/workspace-providers'
+import { FinanceAccess } from '@/components/finance-access'
 
 const inter = Inter({
   subsets: ['latin'],
@@ -18,7 +16,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: 'Mila – Finanzassistent',
   description:
-    'Geschäftliche Vorgänge, Belege und Übergaben nachvollziehbar vorbereiten.',
+    'Rechnungen und Belege prüfen und finanzielle Angaben verstehen.',
   generator: 'v0.app',
   manifest: '/manifest.json',
   appleWebApp: {
@@ -50,17 +48,15 @@ export default function RootLayout({
           enableSystem={false}
           forcedTheme="light"
         >
-          <WorkspaceProviders>
+          <FinanceAccess>
             <div className="min-h-[100dvh] bg-[#fbf9ff] text-slate-950 lg:pl-[220px]">
               <BottomNav />
               <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[1440px] flex-col">
-                <ClientSwitcher />
-                <NotificationBell />
                 <div className="relative z-10 flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-6">{children}</div>
                 <LegalFooter />
               </div>
             </div>
-          </WorkspaceProviders>
+          </FinanceAccess>
         </ThemeProvider>
       </body>
     </html>

@@ -63,20 +63,9 @@ export default function LoginPage() {
       return
     }
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('display_name, user_status')
-      .eq('id', userId)
-      .maybeSingle()
-
     setMessage('Login erfolgreich.')
     setLoading(false)
-
-    const profileComplete =
-      profile?.display_name?.trim() &&
-      profile?.user_status?.trim()
-
-    window.location.assign(profileComplete ? '/sicher' : '/profil')
+    window.location.assign('/sicher')
   }
 
   return (
@@ -93,7 +82,7 @@ export default function LoginPage() {
         </h1>
 
         <p className="mt-2 text-sm text-slate-500">
-          Melde dich an, um auf deine geschäftlichen Vorgänge und Akten zuzugreifen.
+          Melde dich an, um deinen Finanzassistenten zu nutzen.
         </p>
 
         <div className="mt-6 space-y-4">
