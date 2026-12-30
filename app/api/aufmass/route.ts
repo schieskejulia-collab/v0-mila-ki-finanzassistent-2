@@ -40,7 +40,8 @@ export async function POST(req: Request) {
     if(saved.error?.code==='23505') {
       // A retry after an interrupted response must not create another case.
       const existing=await db.from('mila_intake_cases').select('id,summary,source_reference').eq('id',requestId).eq('user_id',user.id).eq('client_id',clientId).maybeSingle()
-      if(!existing.error && existing.data?.id===requestId && existing.data.summary===summary && existing.data.source_reference===row.source_reference)
+      const previous=existing.data
+      if(!existing.error && previous && String(previous.id)===requestId && previous.summary===summary && previous.source_reference===row.source_reference)
         return NextResponse.json({success:true,caseId:requestId})
       return fail('Der Entwurf konnte nicht eindeutig gespeichert werden. Bitte aktualisieren.',409)
     }
