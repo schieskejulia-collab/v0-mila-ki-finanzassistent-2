@@ -2,25 +2,36 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { stripTypeScriptTypes } from 'node:module'
-import { clientUploadContentType, hasSafeXmlEnvelope } from '../lib/client-portal-upload.ts'
+import { clientUploadContentType, hasMatchingUploadContent } from '../lib/client-portal-upload.ts'
 
 // Execute the real POST handler locally against a fake service. No live
 // Supabase credentials, files, users or deployments are involved.
+import { resolveClientPortal } from '../lib/client-portal-security.ts'
+
 const source = await readFile(new URL('../app/api/client-portal/upload/route.ts', import.meta.url), 'utf8')
 const imports = /^import .*\n/gm
 const js = stripTypeScriptTypes(source.replace(imports, ''))
-const makeRoute = new Function('NextResponse', 'getSupabaseAdmin', 'clientUploadContentType', 'hasSafeXmlEnvelope', js.replace('export async function POST', 'async function POST') + '\nreturn POST')
+const makeRoute = new Function('NextResponse', 'getSupabaseAdmin', 'clientUploadContentType', 'hasMatchingUploadContent', 'resolveClientPortal', js.replace('export async function POST', 'async function POST') + '\nreturn POST')
 const xml = '<?xml version="1.0"?><Invoice><ID>MILA-SYNTHETIC-01</ID></Invoice>'
-const link = {user_id:'test-owner', client_id:'test-client', case_id:'test-case', expires_at:'2099-01-01T00:00:00Z'}
+const link = {user_id:'test-owner', client_id:'test-client', case_id:'test-case', active:true, expires_at:'2099-01-01T00:00:00Z'}
 
-function mock({invalidLink=false, insertFails=false}={}) {
-  const calls = {uploads:[], inserts:[], removes:[], updates:[]}
+function mock({invalidLink=false, insertFails=false, expiresAt=link.expires_at, lookupFails=false, wrongCase=false, wrongClient=false}={}) {
+  const calls = {uploads:[], inserts:[], removes:[], updates:[], queries:[]}
   const admin = {
     from(table) {
+      const rows = {
+        client_upload_links: invalidLink ? [] : [{ ...link, token:'synthetic-test-token',expires_at:expiresAt }],
+        clients: [{id:'test-client',name:'Test',user_id:wrongClient?'other-owner':'test-owner'}],
+        mila_intake_cases: [{id:'test-case',subject:'Test case',user_id:'test-owner',client_id:wrongCase?'other-client':'test-client'}],
+      }
+      const filters = []
       const query = {
-        select() { return this },
-        eq() { return this },
-        maybeSingle: async () => ({error:null, data:invalidLink?null:link}),
+        select(columns) { calls.queries.push({table,columns}); return this },
+        eq(key,value) { filters.push([key,value]); return this },
+        maybeSingle: async () => ({
+          error: lookupFails && table==='client_upload_links' ? {message:'synthetic secret db detail'} : null,
+          data:(rows[table]||[]).find(row=>filters.every(([key,value])=>row[key]===value))||null
+        }),
         insert: async (value) => { calls.inserts.push({table,value}); return {error:insertFails?{message:'synthetic db error'}:null} },
         update(value) { calls.updates.push({table,value}); return this }
       }
@@ -31,7 +42,7 @@ function mock({invalidLink=false, insertFails=false}={}) {
       async remove(paths) { calls.removes.push({bucket,paths}); return {error:null} }
     }}}
   }
-  const route=makeRoute({json: (data, init={}) => Response.json(data,init)},()=>admin,clientUploadContentType,hasSafeXmlEnvelope)
+  const route=makeRoute({json: (data, init={}) => Response.json(data,init)},()=>admin,clientUploadContentType,hasMatchingUploadContent,resolveClientPortal)
   return {route,calls}
 }
 function request(name,body,type) {
@@ -84,3 +95,36 @@ test('real handler removes the original from storage if document association fai
   assert.equal(calls.updates.length,0)
 })
 
+test('expired, missing and malformed expiry cannot write to storage', async () => {
+  for (const expiresAt of ['2000-01-01T00:00:00Z',null,'not-a-date']) {
+    const {route,calls}=mock({expiresAt})
+    assert.equal((await route(request('muster.xml',xml,'text/xml'))).status,404)
+    assert.equal(calls.uploads.length,0)
+    assert.equal(calls.inserts.length,0)
+  }
+})
+test('expiry lookup failure does not retry without expiry or expose database details', async () => {
+  const {route,calls}=mock({lookupFails:true})
+  const response=await route(request('muster.xml',xml,'text/xml'))
+  assert.equal(response.status,500)
+  assert.doesNotMatch(await response.text(),/synthetic secret/)
+  assert.equal(calls.queries.length,1)
+  assert.match(calls.queries[0].columns,/expires_at/)
+  assert.equal(calls.uploads.length,0)
+})
+test('server rejects links with incompatible owner, client or case', async () => {
+  for (const options of [{wrongCase:true},{wrongClient:true}]) {
+    const {route,calls}=mock(options)
+    assert.equal((await route(request('muster.xml',xml,'text/xml'))).status,404)
+    assert.equal(calls.uploads.length,0)
+    assert.equal(calls.inserts.length,0)
+  }
+})
+test('fake PDF, JPEG, PNG and WebP are all rejected before storage', async () => {
+  for (const [filename,mime] of [['a.pdf','application/pdf'],['a.jpg','image/jpeg'],['a.png','image/png'],['a.webp','image/webp']]) {
+    const {route,calls}=mock()
+    assert.equal((await route(request(filename,'<html>not an invoice</html>',mime))).status,400)
+    assert.equal(calls.uploads.length,0)
+    assert.equal(calls.inserts.length,0)
+  }
+})

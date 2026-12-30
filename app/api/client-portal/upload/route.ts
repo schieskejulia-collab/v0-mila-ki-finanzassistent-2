@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
-import { clientUploadContentType, hasSafeXmlEnvelope } from '@/lib/client-portal-upload'
+import { clientUploadContentType, hasMatchingUploadContent } from '@/lib/client-portal-upload'
+
+import { resolveClientPortal } from '@/lib/client-portal-security'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 const MAX_NOTE_LENGTH = 2000
@@ -35,32 +37,14 @@ export async function POST(request: Request) {
 
     const admin = getSupabaseAdmin()
 
-    let link: any = null
-    const withExpiry = await admin
-      .from('client_upload_links')
-      .select('user_id,client_id,case_id,expires_at')
-      .eq('token', token)
-      .eq('active', true)
-      .maybeSingle()
-
-    if (!withExpiry.error) {
-      link = withExpiry.data
-    } else {
-      const fallback = await admin
-        .from('client_upload_links')
-        .select('user_id,client_id,case_id')
-        .eq('token', token)
-        .eq('active', true)
-        .maybeSingle()
-      link = fallback.data
-    }
-
-    if (!link || !link.case_id || (link.expires_at && new Date(link.expires_at).getTime() <= Date.now())) {
+    const portal = await resolveClientPortal(admin, token)
+    if (!portal) {
       return NextResponse.json({ error: 'Link ungültig, abgelaufen oder deaktiviert.' }, { status: 404 })
     }
+    const { link } = portal
 
     if (questionId) {
-      const { data: question } = await admin
+      const { data: question, error: questionError } = await admin
         .from('mila_case_updates')
         .select('id')
         .eq('id', questionId)
@@ -70,6 +54,7 @@ export async function POST(request: Request) {
         .neq('status', 'done')
         .maybeSingle()
 
+      if (questionError) return NextResponse.json({ error: 'Rückfrage konnte nicht geprüft werden.' }, { status: 500 })
       if (!question) {
         return NextResponse.json({ error: 'Die zugehörige Rückfrage wurde nicht gefunden.' }, { status: 404 })
       }
@@ -81,8 +66,8 @@ export async function POST(request: Request) {
       : safeName(file.name)
     const storagePath = `${link.user_id}/${link.client_id}/${crypto.randomUUID()}-${filename}`
     const bytes = new Uint8Array(await file.arrayBuffer())
-    if (isXml && !hasSafeXmlEnvelope(bytes)) {
-      return NextResponse.json({ error: 'XML-Datei nicht lesbar oder nicht zulässig. Unterstützt werden UTF-8 und UTF-16 ohne DTD/Entity-Definitionen.' }, { status: 400 })
+    if (!hasMatchingUploadContent(bytes, contentType)) {
+      return NextResponse.json({ error: isXml ? 'XML-Datei nicht lesbar oder nicht zulässig. Unterstützt werden UTF-8 und UTF-16 ohne DTD/Entity-Definitionen.' : 'Dateiinhalt passt nicht zum angegebenen Dateityp.' }, { status: 400 })
     }
 
     const { error: uploadError } = await admin.storage
@@ -94,7 +79,7 @@ export async function POST(request: Request) {
       })
 
     if (uploadError) {
-      return NextResponse.json({ error: `Upload fehlgeschlagen: ${uploadError.message}` }, { status: 500 })
+      return NextResponse.json({ error: 'Upload fehlgeschlagen.' }, { status: 500 })
     }
 
     const now = new Date()
@@ -118,7 +103,7 @@ export async function POST(request: Request) {
 
     if (documentError) {
       await admin.storage.from('client-uploads').remove([storagePath])
-      return NextResponse.json({ error: `Dokument konnte nicht zugeordnet werden: ${documentError.message}` }, { status: 500 })
+      return NextResponse.json({ error: 'Dokument konnte nicht zugeordnet werden.' }, { status: 500 })
     }
 
     if (questionId) {
@@ -137,7 +122,7 @@ export async function POST(request: Request) {
         status: 'done',
       })
 
-      const { count: remainingQuestions } = await admin
+      const { count: remainingQuestions, error: countError } = await admin
         .from('mila_case_updates')
         .select('id', { count: 'exact', head: true })
         .eq('user_id', link.user_id)
@@ -145,7 +130,7 @@ export async function POST(request: Request) {
         .eq('kind', 'question')
         .neq('status', 'done')
 
-      if ((remainingQuestions || 0) === 0) {
+      if (!countError && remainingQuestions === 0) {
         await admin
           .from('mila_intake_cases')
           .update({ status: 'in_progress' })
@@ -168,7 +153,7 @@ export async function POST(request: Request) {
       { headers: { 'Cache-Control': 'no-store, max-age=0' } }
     )
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Upload konnte nicht verarbeitet werden.' }, { status: 500 })
+    return NextResponse.json({ error: 'Upload konnte nicht verarbeitet werden.' }, { status: 500 })
   }
 }
 

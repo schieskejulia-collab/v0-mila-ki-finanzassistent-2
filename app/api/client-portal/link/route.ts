@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { hasUnexpiredPortalLink } from '@/lib/client-portal-security'
 
 const LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -56,8 +57,7 @@ export async function POST(request: Request) {
     const now = new Date()
     const expiresAt = new Date(now.getTime() + LINK_TTL_MS).toISOString()
 
-    let existing: any = null
-    const existingWithExpiry = await admin
+    const { data: existing, error: existingError } = await admin
       .from('client_upload_links')
       .select('token,expires_at')
       .eq('user_id', user.id)
@@ -68,31 +68,18 @@ export async function POST(request: Request) {
       .limit(1)
       .maybeSingle()
 
-    if (!existingWithExpiry.error) {
-      existing = existingWithExpiry.data
-    } else {
-      const fallback = await admin
-        .from('client_upload_links')
-        .select('token')
-        .eq('user_id', user.id)
-        .eq('client_id', clientId)
-        .eq('case_id', caseId)
-        .eq('active', true)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      existing = fallback.data
+    if (existingError) {
+      return NextResponse.json({ error: 'Link konnte nicht geprüft werden.' }, { status: 500 })
     }
 
-    const existingValid =
-      existing?.token &&
-      (!existing?.expires_at || new Date(existing.expires_at).getTime() > now.getTime())
+    const existingValid = typeof existing?.token === 'string' && Boolean(existing.token) &&
+      hasUnexpiredPortalLink(existing.expires_at, now.getTime())
 
-    let portalToken = existingValid ? existing.token : null
-    let portalExpiresAt = existingValid ? existing.expires_at || null : null
+    let portalToken = existingValid ? existing?.token : null
+    let portalExpiresAt = existingValid ? existing?.expires_at : null
 
     if (!portalToken) {
-      await admin
+      const { error: revokeError } = await admin
         .from('client_upload_links')
         .update({ active: false })
         .eq('user_id', user.id)
@@ -100,26 +87,23 @@ export async function POST(request: Request) {
         .eq('case_id', caseId)
         .eq('active', true)
 
-      let createdResult = await admin
+      if (revokeError) {
+        return NextResponse.json({ error: 'Alter Link konnte nicht deaktiviert werden.' }, { status: 500 })
+      }
+
+      const createdResult = await admin
         .from('client_upload_links')
         .insert({ user_id: user.id, client_id: clientId, case_id: caseId, active: true, expires_at: expiresAt })
         .select('token,expires_at')
         .single()
 
-      if (createdResult.error) {
-        createdResult = await admin
-          .from('client_upload_links')
-          .insert({ user_id: user.id, client_id: clientId, case_id: caseId, active: true })
-          .select('token')
-          .single() as any
-      }
-
-      if (createdResult.error || !createdResult.data) {
-        return NextResponse.json({ error: createdResult.error?.message || 'Link konnte nicht erstellt werden.' }, { status: 500 })
+      if (createdResult.error || !createdResult.data?.token ||
+          !hasUnexpiredPortalLink(createdResult.data.expires_at)) {
+        return NextResponse.json({ error: 'Link konnte nicht erstellt werden.' }, { status: 500 })
       }
 
       portalToken = createdResult.data.token
-      portalExpiresAt = createdResult.data.expires_at || null
+      portalExpiresAt = createdResult.data.expires_at
     }
 
     const origin = new URL(request.url).origin
@@ -127,12 +111,12 @@ export async function POST(request: Request) {
       {
         clientName: client.name,
         caseSubject: caseItem.subject,
-        url: `${origin}/mandant-upload?token=${encodeURIComponent(portalToken)}`,
+        url: `${origin}/mandant-upload?token=${encodeURIComponent(portalToken!)}`,
         expiresAt: portalExpiresAt,
       },
       { headers: { 'Cache-Control': 'no-store, max-age=0' } }
     )
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Mandanten-Link konnte nicht erstellt werden.' }, { status: 500 })
+    return NextResponse.json({ error: 'Mandanten-Link konnte nicht erstellt werden.' }, { status: 500 })
   }
 }

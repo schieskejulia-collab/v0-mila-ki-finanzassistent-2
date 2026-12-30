@@ -17,6 +17,7 @@ export default function MandantUploadPage() {
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const [ready, setReady] = useState(false)
+  const [portalValid, setPortalValid] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [note, setNote] = useState('')
   const [questionId, setQuestionId] = useState('')
@@ -30,6 +31,10 @@ export default function MandantUploadPage() {
 
   async function load(t: string) {
     setReady(false)
+    setPortalValid(false)
+    setClientName('')
+    setCaseSubject('')
+    setQuestions([])
     if (!t) {
       setMessage('Dieser Upload-Link ist unvollständig.')
       setReady(true)
@@ -38,7 +43,12 @@ export default function MandantUploadPage() {
 
     const response = await fetch(`/api/client-portal?token=${encodeURIComponent(t)}`, {
       cache: 'no-store',
-    })
+    }).catch(() => null)
+    if (!response) {
+      setMessage('Portal ist momentan nicht erreichbar.')
+      setReady(true)
+      return
+    }
     const data = await response.json().catch(() => ({}))
 
     if (!response.ok) {
@@ -52,12 +62,13 @@ export default function MandantUploadPage() {
     setCaseSubject(String(data?.caseSubject || ''))
     setQuestions(Array.isArray(data?.questions) ? data.questions : [])
     setMessage('')
+    setPortalValid(true)
     setReady(true)
   }
 
   async function answer(q: Question) {
     const text = (answers[q.id] || '').trim()
-    if (!text) return
+    if (!portalValid || !text) return
 
     setSending(true)
     const response = await fetch('/api/client-portal', {
@@ -79,6 +90,7 @@ export default function MandantUploadPage() {
   }
 
   async function upload() {
+    if (!portalValid) return
     if (!file) {
       setMessage('Bitte zuerst eine Datei auswählen.')
       return
@@ -131,7 +143,7 @@ export default function MandantUploadPage() {
         </div>
       )}
 
-      {ready && token && (
+      {ready && portalValid && (
         <section className="rounded-3xl border border-violet-100 bg-white p-5 shadow-sm">
           <p className="text-xs font-black uppercase tracking-[.16em] text-violet-600">
             Beleg nachreichen
@@ -181,7 +193,7 @@ export default function MandantUploadPage() {
         </section>
       )}
 
-      {ready && questions.length === 0 && clientName && (
+      {ready && portalValid && questions.length === 0 && clientName && (
         <div className="rounded-3xl bg-emerald-50 p-5 font-semibold text-emerald-800">
           ✓ Aktuell sind keine Rückfragen offen.
         </div>

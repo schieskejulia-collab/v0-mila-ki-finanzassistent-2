@@ -22,6 +22,9 @@ test('extension and explicit conflicting MIME are rejected', () => {
   assert.equal(clientUploadContentType('a.pdf', 'text/xml'), null)
   assert.equal(clientUploadContentType('a.exe', 'application/octet-stream'), null)
   assert.equal(clientUploadContentType('a.xml', 'text/html'), null)
+  assert.equal(clientUploadContentType('a.html', 'application/pdf'), null)
+  assert.equal(clientUploadContentType('a.png', 'image/jpeg'), null)
+  assert.equal(clientUploadContentType('a.JPEG', 'image/jpeg'), 'image/jpeg')
 })
 
 test('UTF-8 XML, BOM, leading comment and namespaced root are accepted', () => {
@@ -54,3 +57,18 @@ test('preflight does not certify well-formedness or invoice compliance', () => {
   assert.equal(hasSafeXmlEnvelope(utf8('<Invoice>')), true)
 })
 
+
+test('file content signatures match only the declared format', async () => {
+  const {hasMatchingUploadContent} = await import('../lib/client-portal-upload.ts')
+  const signatures = [
+    ['application/pdf', utf8('%PDF-1.7')],
+    ['image/jpeg', Uint8Array.from([0xff,0xd8,0xff])],
+    ['image/png', Uint8Array.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])],
+    ['image/webp', utf8('RIFF0000WEBP')],
+    ['application/xml', utf8(xml)],
+  ]
+  for (const [type, bytes] of signatures) {
+    for (const [other] of signatures) assert.equal(hasMatchingUploadContent(bytes,other),type===other)
+    assert.equal(hasMatchingUploadContent(new Uint8Array(),type),false)
+  }
+})

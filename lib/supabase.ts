@@ -1,10 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
+import { isMilaSupabaseUrl } from './mila-project'
 
 // Mila Supabase config comes only from Netlify environment variables.
 // No hardcoded database, no fallback to another project.
-const MILA_SUPABASE_PROJECT_REF = 'fivygrmtgenoiafvfmzk'
-
-
 const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
 const configuredKey = (
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
@@ -12,12 +10,11 @@ const configuredKey = (
 )?.trim()
 
 const configuredForMila = Boolean(
-  configuredUrl?.includes(MILA_SUPABASE_PROJECT_REF + '.supabase.co') && configuredKey
+  isMilaSupabaseUrl(configuredUrl) && configuredKey
 )
 
-if (!configuredForMila) throw new Error('Supabase-Konfiguration fehlt oder zeigt nicht auf das Mila-Projekt.'); const supabaseUrl: string = configuredUrl as string
-  
-  
+if (!configuredForMila) throw new Error('Supabase-Konfiguration fehlt oder zeigt nicht auf das Mila-Projekt.')
+const supabaseUrl = configuredUrl as string
 
 const supabaseAnonKey: string = configuredKey as string
   

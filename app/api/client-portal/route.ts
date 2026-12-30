@@ -1,52 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 
-async function resolvePortal(token: string) {
-  const admin = getSupabaseAdmin()
-
-  let link: any = null
-  const withExpiry = await admin
-    .from('client_upload_links')
-    .select('user_id,client_id,case_id,active,expires_at')
-    .eq('token', token)
-    .eq('active', true)
-    .maybeSingle()
-
-  if (!withExpiry.error) {
-    link = withExpiry.data
-  } else {
-    const fallback = await admin
-      .from('client_upload_links')
-      .select('user_id,client_id,case_id,active')
-      .eq('token', token)
-      .eq('active', true)
-      .maybeSingle()
-    link = fallback.data
-  }
-
-  if (!link) return null
-  if (link.expires_at && new Date(link.expires_at).getTime() <= Date.now()) return null
-
-  const { data: client } = await admin
-    .from('clients')
-    .select('name')
-    .eq('id', link.client_id)
-    .eq('user_id', link.user_id)
-    .maybeSingle()
-
-  if (!client || !link.case_id) return null
-
-  const { data: caseItem } = await admin
-    .from('mila_intake_cases')
-    .select('id,subject')
-    .eq('id', link.case_id)
-    .eq('client_id', link.client_id)
-    .eq('user_id', link.user_id)
-    .maybeSingle()
-
-  if (!caseItem) return null
-  return { admin, link, client, caseItem }
-}
+import { resolveClientPortal } from '@/lib/client-portal-security'
 
 export async function GET(request: Request) {
   try {
@@ -54,7 +9,7 @@ export async function GET(request: Request) {
     const token = String(url.searchParams.get('token') || '').trim()
     if (!token) return NextResponse.json({ error: 'Link unvollständig.' }, { status: 400 })
 
-    const portal = await resolvePortal(token)
+    const portal = await resolveClientPortal(getSupabaseAdmin(), token)
     if (!portal) return NextResponse.json({ error: 'Link ungültig, abgelaufen oder deaktiviert.' }, { status: 404 })
 
     const { data: questions, error } = await portal.admin
@@ -66,7 +21,7 @@ export async function GET(request: Request) {
       .neq('status', 'done')
       .order('created_at', { ascending: false })
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: 'Portal konnte nicht verarbeitet werden.' }, { status: 500 })
 
     return NextResponse.json(
       {
@@ -81,7 +36,7 @@ export async function GET(request: Request) {
       { headers: { 'Cache-Control': 'no-store, max-age=0' } }
     )
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Portal konnte nicht geladen werden.' }, { status: 500 })
+    return NextResponse.json({ error: 'Portal konnte nicht geladen werden.' }, { status: 500 })
   }
 }
 
@@ -96,10 +51,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Antwort unvollständig.' }, { status: 400 })
     }
 
-    const portal = await resolvePortal(token)
+    const portal = await resolveClientPortal(getSupabaseAdmin(), token)
     if (!portal) return NextResponse.json({ error: 'Link ungültig, abgelaufen oder deaktiviert.' }, { status: 404 })
 
-    const { data: question } = await portal.admin
+    const { data: question, error: questionError } = await portal.admin
       .from('mila_case_updates')
       .select('id')
       .eq('id', questionId)
@@ -109,6 +64,7 @@ export async function POST(request: Request) {
       .neq('status', 'done')
       .maybeSingle()
 
+    if (questionError) return NextResponse.json({ error: 'Rückfrage konnte nicht geprüft werden.' }, { status: 500 })
     if (!question) return NextResponse.json({ error: 'Rückfrage nicht gefunden.' }, { status: 404 })
 
     const now = new Date().toISOString()
@@ -119,7 +75,7 @@ export async function POST(request: Request) {
       .eq('user_id', portal.link.user_id)
       .eq('case_id', portal.caseItem.id)
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: 'Portal konnte nicht verarbeitet werden.' }, { status: 500 })
 
     const { error: answerError } = await portal.admin.from('mila_case_updates').insert({
       user_id: portal.link.user_id,
@@ -129,9 +85,9 @@ export async function POST(request: Request) {
       status: 'done',
       created_at: now,
     })
-    if (answerError) return NextResponse.json({ error: answerError.message }, { status: 500 })
+    if (answerError) return NextResponse.json({ error: 'Antwort konnte nicht gespeichert werden.' }, { status: 500 })
 
-    const { count: remainingQuestions } = await portal.admin
+    const { count: remainingQuestions, error: countError } = await portal.admin
       .from('mila_case_updates')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', portal.link.user_id)
@@ -139,7 +95,7 @@ export async function POST(request: Request) {
       .eq('kind', 'question')
       .neq('status', 'done')
 
-    if ((remainingQuestions || 0) === 0) {
+    if (!countError && remainingQuestions === 0) {
       await portal.admin
         .from('mila_intake_cases')
         .update({ status: 'in_progress' })
@@ -158,6 +114,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store, max-age=0' } })
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Antwort konnte nicht gespeichert werden.' }, { status: 500 })
+    return NextResponse.json({ error: 'Antwort konnte nicht gespeichert werden.' }, { status: 500 })
   }
 }

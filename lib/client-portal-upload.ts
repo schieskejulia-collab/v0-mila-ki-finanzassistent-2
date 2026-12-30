@@ -1,11 +1,16 @@
 // Upload intake only: this is not XML schema or E-invoice validation.
-const ALLOWED_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+const ALLOWED_EXTENSIONS = new Map([
+  ['application/pdf', /\.pdf$/i],
+  ['image/jpeg', /\.jpe?g$/i],
+  ['image/png', /\.png$/i],
+  ['image/webp', /\.webp$/i],
+])
 const XML_TYPES = new Set(['application/xml', 'text/xml', '', 'application/octet-stream'])
 
 export function clientUploadContentType(name: string, mime: string): string | null {
   const type = mime.trim().toLowerCase()
   if (/\.xml$/i.test(name)) return XML_TYPES.has(type) ? 'application/xml' : null
-  return ALLOWED_TYPES.has(type) ? type : null
+  return ALLOWED_EXTENSIONS.get(type)?.test(name) ? type : null
 }
 
 // Never parse or resolve XML entities in the upload gateway. Check only a
@@ -40,3 +45,19 @@ export function hasSafeXmlEnvelope(bytes: Uint8Array): boolean {
   }
 }
 
+// A content signature check is a preliminary rejection gate, not a parser,
+// file-safety scanner or proof that the document is valid.
+export function hasMatchingUploadContent(bytes: Uint8Array, contentType: string): boolean {
+  const startsWith = (signature: number[], offset = 0) =>
+    bytes.length >= offset + signature.length && signature.every((b, i) => bytes[offset + i] === b)
+
+  switch (contentType) {
+    case 'application/xml': return hasSafeXmlEnvelope(bytes)
+    case 'application/pdf': return startsWith([0x25, 0x50, 0x44, 0x46, 0x2d])
+    case 'image/png': return startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    case 'image/jpeg': return startsWith([0xff, 0xd8, 0xff])
+    case 'image/webp':
+      return startsWith([0x52, 0x49, 0x46, 0x46]) && startsWith([0x57, 0x45, 0x42, 0x50], 8)
+    default: return false
+  }
+}
