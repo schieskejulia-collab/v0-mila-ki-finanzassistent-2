@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Archive, CheckCircle2, Download, FileCheck2, Home, Loader2, RefreshCw } from 'lucide-react'
-import { getActiveClientId, supabase } from '@/lib/supabase'
+import { ACTIVE_CLIENT_KEY, getActiveClientId, supabase } from '@/lib/supabase'
 
 type CaseItem = {
   id: string
@@ -51,63 +51,84 @@ export default function UebergabenPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const sequence = useRef(0)
+  const renderedScope = useRef({ userId: '', clientId: '' })
+  const authenticatedUser = useRef('')
+  const mounted = useRef(true)
+
   useEffect(() => {
+    mounted.current = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    function invalidate() {
+      sequence.current++
+      renderedScope.current = { userId: '', clientId: '' }
+      setCases([]); setHandoffs([]); setLoading(true); setError('')
+      if (timer) clearTimeout(timer)
+      // Run outside the Supabase auth event callback.
+      timer = setTimeout(() => { if (mounted.current) void load() }, 0)
+    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const next = session?.user?.id || ''
+      if (next !== authenticatedUser.current) {
+        authenticatedUser.current = next
+        invalidate()
+      }
+    })
+    function storage(event: StorageEvent) {
+      if (event.key === ACTIVE_CLIENT_KEY || event.key === null) invalidate()
+    }
+    window.addEventListener('mila-active-client-change', invalidate)
+    window.addEventListener('storage', storage)
     void load()
+    return () => {
+      mounted.current = false; sequence.current++; subscription.unsubscribe()
+      if (timer) clearTimeout(timer)
+      window.removeEventListener('mila-active-client-change', invalidate)
+      window.removeEventListener('storage', storage)
+    }
   }, [])
 
   async function load() {
-    setLoading(true)
-    setError('')
-
-    const { data: auth } = await supabase.auth.getUser()
-    if (!auth.user) {
-      setError('Bitte zuerst anmelden.')
-      setLoading(false)
-      return
-    }
-
+    const run = ++sequence.current
     const clientId = getActiveClientId()
-    if (!clientId) {
-      setError('Bitte zuerst eine Akte auswählen.')
-      setLoading(false)
-      return
-    }
-
-    const caseResult = await supabase
-      .from('mila_intake_cases')
-      .select('id,subject,summary,status,client_id,handoff_ready,completed_at')
-      .eq('client_id', clientId)
-      .order('created_at', { ascending: false })
-
-    if (caseResult.error) {
-      setError('Mila konnte die Vorgänge dieser Akte nicht laden.')
-      setLoading(false)
-      return
-    }
-
-    const nextCases = (caseResult.data || []) as CaseItem[]
-    setCases(nextCases)
-
-    if (nextCases.length === 0) {
-      setHandoffs([])
-      setLoading(false)
-      return
-    }
-
-    const handoffResult = await supabase
-      .from('mila_case_handoffs')
-      .select('id,case_id,version,summary,snapshot,created_at')
-      .in('case_id', nextCases.map((item) => item.id))
-      .order('created_at', { ascending: false })
-
-    if (handoffResult.error) {
-      setError('Mila konnte das Übergabearchiv nicht laden.')
-      setLoading(false)
-      return
-    }
-
-    setHandoffs((handoffResult.data || []) as HandoffItem[])
-    setLoading(false)
+    const current = () => mounted.current && sequence.current === run && getActiveClientId() === clientId
+    renderedScope.current = { userId: '', clientId: '' }
+    setLoading(true); setError(''); setCases([]); setHandoffs([])
+    try {
+      const { data: auth, error: authError } = await supabase.auth.getUser()
+      if (!current()) return
+      if (authError || !auth.user) throw Error('Bitte zuerst anmelden.')
+      if (!clientId) throw Error('Bitte zuerst eine Akte auswählen.')
+      const uid = auth.user.id
+      authenticatedUser.current = uid
+      const owner = await supabase.from('clients').select('id').eq('id',clientId).eq('user_id',uid).maybeSingle()
+      if (!current()) return
+      if (owner.error || String(owner.data?.id || '') !== clientId) throw Error('Die aktive Akte konnte nicht überprüft werden.')
+      const caseResult = await supabase.from('mila_intake_cases')
+        .select('id,subject,summary,status,client_id,handoff_ready,completed_at')
+        .eq('user_id',uid).eq('client_id',clientId).order('created_at',{ascending:false})
+      if (!current()) return
+      if (caseResult.error) throw Error('Mila konnte die Vorgänge dieser Akte nicht laden.')
+      const nextCases = (caseResult.data || []) as CaseItem[]
+      let nextHandoffs: HandoffItem[] = []
+      if (nextCases.length) {
+        const handoffResult = await supabase.from('mila_case_handoffs')
+          .select('id,case_id,version,summary,snapshot,created_at')
+          .eq('user_id',uid).in('case_id', nextCases.map(item => item.id))
+          .order('created_at',{ascending:false})
+        if (!current()) return
+        if (handoffResult.error) throw Error('Mila konnte das Übergabearchiv nicht laden.')
+        nextHandoffs = (handoffResult.data || []) as HandoffItem[]
+        const caseIds = new Set(nextCases.map(item=>item.id))
+        if (nextHandoffs.some(item=>!caseIds.has(item.case_id) || (item.snapshot?.case?.client_id && String(item.snapshot.case.client_id)!==clientId)))
+          throw Error('Ein Übergabestand ist nicht eindeutig dieser Akte zugeordnet. Bitte prüfen.')
+      }
+      if (!current()) return
+      renderedScope.current = {userId:uid,clientId}
+      setCases(nextCases); setHandoffs(nextHandoffs)
+    } catch (e) {
+      if (current()) setError(e instanceof Error ? e.message : 'Übergabearchiv konnte nicht geladen werden.')
+    } finally { if(current()) setLoading(false) }
   }
 
   const caseMap = useMemo(() => new Map(cases.map((item) => [item.id, item])), [cases])
@@ -117,8 +138,13 @@ export default function UebergabenPage() {
     [cases, archivedCaseIds],
   )
 
-  function exportBridgePackage(handoff: HandoffItem) {
+  async function exportBridgePackage(handoff: HandoffItem) {
+    const scope = renderedScope.current
+    if (!scope.userId || scope.clientId !== getActiveClientId()) return
+    const { data: { user }, error } = await supabase.auth.getUser()
+    if (error || user?.id !== scope.userId || renderedScope.current !== scope || getActiveClientId() !== scope.clientId) return
     const linkedCase = caseMap.get(handoff.case_id)
+    if (!linkedCase || linkedCase.client_id !== scope.clientId) return
     const payload = {
       format: 'mila-bridge-handoff',
       format_version: 1,
@@ -149,14 +175,15 @@ export default function UebergabenPage() {
             <div className="inline-flex items-center gap-2 rounded-full bg-violet-100 px-3 py-1 text-[10px] font-black uppercase tracking-[.16em] text-violet-700">
               <Archive className="h-3.5 w-3.5" /> Übergabearchiv
             </div>
-            <h1 className="mt-3 text-3xl font-black tracking-tight lg:text-4xl">Was wurde wirklich übergeben?</h1>
+            <h1 className="mt-3 text-3xl font-black tracking-tight lg:text-4xl">Vorbereitete Übergabestände</h1>
             <p className="mt-2 max-w-2xl text-sm font-semibold leading-6 text-slate-500">
-              Jede vorbereitete Übergabe bleibt als eigener Stand erhalten. Abschluss und spätere Versionen verändern diesen festgehaltenen Zustand nicht.
+              Hier stehen festgehaltene Versionen für die fachliche Prüfung. Eine tatsächliche Übermittlung wird damit nicht bestätigt.
             </p>
           </div>
           <button
             type="button"
             onClick={() => void load()}
+            disabled={loading}
             className="inline-flex items-center justify-center gap-2 rounded-xl border bg-white px-4 py-3 text-xs font-black"
           >
             <RefreshCw className="h-4 w-4" /> Aktualisieren
@@ -177,12 +204,12 @@ export default function UebergabenPage() {
           <div className="mt-8 flex items-center justify-center gap-2 rounded-2xl border bg-white p-12 text-sm font-bold text-slate-500">
             <Loader2 className="h-5 w-5 animate-spin text-violet-600" /> Übergabestände werden geladen …
           </div>
-        ) : handoffs.length === 0 ? (
+        ) : error ? null : handoffs.length === 0 ? (
           <section className="mt-8 rounded-2xl border border-dashed bg-white p-10 text-center">
             <FileCheck2 className="mx-auto h-8 w-8 text-violet-500" />
             <h2 className="mt-3 text-lg font-black">Noch keine versionierte Übergabe</h2>
             <p className="mx-auto mt-2 max-w-lg text-sm font-semibold leading-6 text-slate-500">
-              Sobald ein neuer Vorgang für die fachliche Prüfung vorbereitet wird, legt Mila hier automatisch den vollständigen Übergabestand ab.
+              Für diese Akte ist noch kein Übergabestand festgehalten. Bereite zunächst einen Vorgang für die fachliche Prüfung vor.
             </p>
             <Link href="/jetzt" className="mt-5 inline-flex rounded-xl bg-violet-600 px-4 py-3 text-xs font-black text-white">
               Zu den Vorgängen
@@ -220,7 +247,7 @@ export default function UebergabenPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => exportBridgePackage(handoff)}
+                      onClick={() => void exportBridgePackage(handoff)}
                       className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-3 text-xs font-black text-white"
                     >
                       <Download className="h-4 w-4" /> Bridge-Paket exportieren
