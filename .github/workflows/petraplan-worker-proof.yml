@@ -6,6 +6,8 @@ on:
       - 'worker/petraplan/**'
       - 'lib/petraplan/**'
       - 'tests/petraplan-worker-isolation.test.mjs'
+      - 'tests/petraplan-remote.test.mjs'
+      - 'app/api/mila/petraplan/remote/**'
       - '.github/workflows/petraplan-worker-proof.yml'
   workflow_dispatch:
 
@@ -28,10 +30,12 @@ jobs:
         with:
           node-version: '24'
       - name: Test worker boundary before running container
-        run: node --test tests/petraplan-worker-isolation.test.mjs
+        run: node --test tests/petraplan-worker-isolation.test.mjs tests/petraplan-remote.test.mjs
       - name: Turn off swap on this disposable CI runner only
         run: sudo swapoff -a
       - name: Build isolation-only worker with pinned KoSIT and veraPDF resources
         run: docker build -f worker/petraplan/Dockerfile -t mila-petraplan-worker:test .
       - name: Real KoSIT, veraPDF and PDF/XML synthetic counterchecks
         run: python3 worker/petraplan/proof.py
+      - name: Signed loopback gateway with actual immutable isolated image
+        run: CI_PETRAPLAN_IMAGE_ID="$(docker image inspect --format '{{.Id}}' mila-petraplan-worker:test)" node worker/petraplan/host/proof.mjs

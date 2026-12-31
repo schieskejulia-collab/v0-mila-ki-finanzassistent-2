@@ -40,7 +40,8 @@ Die aktuelle Entwicklungsvorschau findest du über den Netlify-Check des [Entwur
 | Finanzassistent | [Chat](components/ui/mila-chat.tsx), [Serverrolle](lib/finance-assistant-role.ts), [API](app/api/chat/route.ts) |
 | Abgrenzung alter Oberflächen | [Produkt-Routen](proxy.ts), [Navigation](components/bottom-nav.tsx) |
 | Lokaler PetraPlan-Pilot (nicht auf Netlify aktiv) | [Standalone-Prüfbrücke](docs/PETRAPLAN-STANDALONE-PILOT.md) |
-| Isolierter Prüfworker / KoSIT-Teststand | [Worker](worker/petraplan/), [CI-Gegenproben](.github/workflows/petraplan-worker-proof.yml) |
+| Isolierter Prüfworker / KoSIT + PDF/A-Teststand | [Worker](worker/petraplan/), [CI-Gegenproben](.github/workflows/petraplan-worker-proof.yml) |
+| Sicherer Remote-Pilot (deaktiviert) | [Bereitstellungsgrenzen](docs/PETRAPLAN-REMOTE-PILOT.md), [API](app/api/mila/petraplan/remote/route.ts), [Host-Gateway](worker/petraplan/host/) |
 | Gegenproben | [tests/](tests/) |
 
 **Stack:** Next.js 16 · React 19 · TypeScript · Tailwind CSS · Supabase · Groq · Netlify als Zielhosting.
@@ -79,8 +80,9 @@ Keine Geheimnisse ins Repository schreiben. Kein fremdes oder unautorisiertes Da
 - [x] Getrennten Ein-Dokument-Docker-Worker mit gepinnten KoSIT-Ressourcen, Ressourcenlimits und Fail-Closed-Startprüfung vorbereitet; [echter Docker-/KoSIT-Lauf: sechs von sechs Gegenproben bestanden](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52910965287)
 - [ ] Sicheren dauerhaften Worker-Host abnehmen; erst dann E-Rechnungsmaske anschließen
 - [x] Archivierten Hybrid-Prüfmotor V1.3 übernommen, separaten PDF/A-3b-/CII-/OCR-Prüfpfad mit gepinntem veraPDF und zehn fiktiven Gegenproben vorbereitet
-- [ ] Erweiterten echten Hybrid-/PDF-A-Lauf nachweisen; Prüfgrenzen (keine Vollprüfung aller Sichtfelder, keine ZUGFeRD-Zertifizierung) gelten weiter
-- [ ] Produktiver, authentifizierter Transport zum isolierten Parser und dokumentgebundene Prüfergebnisse
+- [x] [Echter Hybrid-/PDF-A-Lauf: 16/16 Gegenproben bestanden](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52930106241), zwei positive PDF-Fälle fachlich zu prüfen; Prüfgrenzen gelten weiter
+- [x] Authentifizierten, hash- und HMAC-gebundenen Pilot-Transport sowie E-Rechnung-Oberfläche vorbereitet, standardmäßig deaktiviert
+- [ ] Transport auf tatsächlichem Host über TLS und Netlify prüfen, Datenschutz- und Betriebsabnahme
 - [ ] Authentifizierte Ende-zu-Ende-Tests, Sicherheits- und Datenschutzabnahme
 
 Mila erklärt und bereitet vor. Die fachliche Entscheidung bleibt beim Menschen.

@@ -1,2 +1,5 @@
 import { FinanceDocumentCheck } from '@/components/finance-document-check'
-export default function InvoicePage() { return <FinanceDocumentCheck mode="invoice" /> }
+import { remoteConfig } from '@/lib/petraplan/remote-worker-client.mjs'
+
+export const dynamic = 'force-dynamic'
+export default function InvoicePage() { return <FinanceDocumentCheck mode="invoice" remoteAvailable={!!remoteConfig(process.env)} /> }

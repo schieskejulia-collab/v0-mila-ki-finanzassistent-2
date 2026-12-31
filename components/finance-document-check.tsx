@@ -8,6 +8,8 @@ import { inspectFinanceFile, MAX_FINANCE_FILE_BYTES, type FinanceCheckMode, type
 
 type Selected = { file: File; check: FinanceFileResult; hash: string }
 type Extracted = Record<string, unknown>
+type Proof = {status: 'BLOCKED' | 'READY_FOR_REVIEW'; inputSha256: string; technicalAccepted: boolean; pdfaAccepted: boolean | null; hybridMatched: boolean | null; blockerCodes: string[]; releaseAllowed: false}
+const REMOTE_LIMIT = 4 * 1024 * 1024
 
 function inlineImage(file: File, type: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -24,10 +26,11 @@ function display(value: unknown): string {
   return 'Nicht erkannt'
 }
 
-export function FinanceDocumentCheck({ mode }: { mode: FinanceCheckMode }) {
+export function FinanceDocumentCheck({ mode, remoteAvailable = false }: { mode: FinanceCheckMode; remoteAvailable?: boolean }) {
   const account = useFinanceAccount()
   const invoice = mode === 'invoice'
   const [selected, setSelected] = useState<Selected | null>(null)
+  const [proof, setProof] = useState<Proof | null>(null)
   const [result, setResult] = useState<Extracted | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -40,7 +43,7 @@ export function FinanceDocumentCheck({ mode }: { mode: FinanceCheckMode }) {
     request.current?.abort()
     request.current = null
     const id = ++sequence.current
-    setSelected(null); setResult(null); setError(''); setBusy(false)
+    setSelected(null); setResult(null); setProof(null); setError(''); setBusy(false)
     if (!file) return
     if (file.size > MAX_FINANCE_FILE_BYTES) { setError('Die Datei ist größer als 10 MB.'); return }
     setBusy(true)
@@ -98,6 +101,36 @@ export function FinanceDocumentCheck({ mode }: { mode: FinanceCheckMode }) {
     }
   }
 
+  async function checkPetraPlan() {
+    if (!invoice || !remoteAvailable || !selected || busy || selected.file.size > REMOTE_LIMIT) return
+    const candidate = selected, id = ++sequence.current, controller = new AbortController()
+    request.current?.abort(); request.current = controller
+    setBusy(true); setProof(null); setError('')
+    try {
+      const { data, error: sessionError } = await supabase.auth.getSession()
+      const session = data.session
+      if (sessionError || !session?.access_token || session.user.id !== account.id || controller.signal.aborted) throw new Error('Bitte erneut anmelden.')
+      const response = await fetch('/api/mila/petraplan/remote', {
+        method:'POST', cache:'no-store', signal:controller.signal,
+        headers:{'Authorization':'Bearer '+session.access_token,'Content-Type':candidate.check.contentType,'X-Mila-Input-SHA256':candidate.hash},
+        body:candidate.file,
+      })
+      const value = await response.json().catch(() => null)
+      const current = await supabase.auth.getSession()
+      if (sequence.current !== id || controller.signal.aborted || current.error || current.data.session?.user.id !== account.id) return
+      const d = value?.data
+      if (!response.ok || value?.success !== true || value?.remotePilot !== true || value?.releaseAllowed !== false ||
+          d?.releaseAllowed !== false || d.inputSha256 !== candidate.hash || !['BLOCKED','READY_FOR_REVIEW'].includes(d.status) ||
+          !Array.isArray(d.blockerCodes)) throw new Error('Die sichere PetraPlan-Prüfung ist nicht verfügbar. Kein ungeprüfter Ersatzlauf.')
+      setProof(d)
+    } catch (e) {
+      if (sequence.current === id && !controller.signal.aborted) setError(e instanceof Error ? e.message : 'Prüfung fehlgeschlagen.')
+    } finally {
+      if (sequence.current === id) setBusy(false)
+      if (request.current === controller) request.current = null
+    }
+  }
+
   return (
     <main className="mx-auto max-w-2xl space-y-5 px-5 pb-24 pt-7">
       <header>
@@ -124,13 +157,31 @@ export function FinanceDocumentCheck({ mode }: { mode: FinanceCheckMode }) {
           <p className="mt-4 rounded-xl bg-violet-50 p-3 text-sm font-medium leading-6">{selected.check.notice}</p>
           <p className="mt-4 text-xs font-bold text-slate-500">SHA-256 des Originals</p>
           <p className="mt-1 break-all font-mono text-xs text-slate-600">{selected.hash}</p>
-          <p className="mt-3 text-xs leading-5 text-slate-500">Ohne KI-Auslesen bleibt die Datei im Browser. Mila speichert sie hier nicht und ordnet sie keiner alten Akte zu.</p>
+          <p className="mt-3 text-xs leading-5 text-slate-500">Ohne ausdrücklichen Prüf- oder Ausleseauftrag bleibt die Datei im Browser. Mila speichert sie hier nicht und ordnet sie keiner alten Akte zu.</p>
+          {invoice && remoteAvailable && (
+            <div className="mt-5 border-t pt-4">
+              <p className="text-xs leading-5 text-slate-500">Pilot: Die Originaldatei wird ausschließlich für die Prüfung an den gesonderten Worker übertragen. Maximal 4 MB, nur freigegebene Testunterlagen. Keine automatische Speicherung, Zahlung oder Freigabe.</p>
+              <button type="button" disabled={busy || selected.file.size > REMOTE_LIMIT} onClick={() => void checkPetraPlan()} className="mt-3 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">PetraPlan-Prüfung starten</button>
+            </div>
+          )}
           {selected.check.contentType !== 'application/xml' && (
             <div className="mt-5 border-t pt-4">
               <p className="text-xs leading-5 text-slate-500">Optional: Beim KI-Auslesen wird der PDF-Text bzw. das Bild an Groq übermittelt. Nur ausdrücklich dafür freigegebene Testunterlagen verwenden.</p>
               <button type="button" disabled={busy} onClick={() => void scan()} className="mt-3 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">KI-Auslesen starten</button>
             </div>
           )}
+        </section>
+      )}
+      {proof && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="font-bold">{proof.status === 'BLOCKED' ? 'Prüfung gestoppt' : 'Fachlich zu prüfen'}</h2>
+          <dl className="mt-3 space-y-3">
+            {([['KoSIT / XML',proof.technicalAccepted],['PDF/A-3b',proof.pdfaAccepted],['PDF/XML-Abgleich',proof.hybridMatched]] as const).map(([label,ok]) => (
+              <div key={label} className="flex justify-between gap-3 border-b border-slate-100 pb-2"><dt className="text-xs text-slate-500">{label}</dt><dd className="text-right text-sm font-semibold">{ok === null ? 'Nicht geprüft' : ok ? 'Bestanden' : 'Nicht bestätigt'}</dd></div>
+            ))}
+          </dl>
+          {proof.blockerCodes.length > 0 && <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5">{proof.blockerCodes.map(code => <li className="break-all" key={code}>{code}</li>)}</ul>}
+          <p className="mt-3 text-xs leading-5 text-slate-500">Original und alle Sichtfelder fachlich kontrollieren. Kein ZUGFeRD-Zertifikat, keine Buchung oder Zahlung.</p>
         </section>
       )}
       {result && (
@@ -144,7 +195,7 @@ export function FinanceDocumentCheck({ mode }: { mode: FinanceCheckMode }) {
           <p className="mt-3 text-xs leading-5 text-slate-500">Nicht bestätigt. Bitte alle Werte am Original kontrollieren. Keine Speicherung, Buchung oder Freigabe.</p>
         </section>
       )}
-      {invoice && <p className="text-xs leading-5 text-slate-500">Die vollständige PetraPlan-Prüfung mit PDF/XML-Abgleich und normgerechtem Validator ist noch nicht angebunden.</p>}
+      {invoice && !remoteAvailable && <p className="text-xs leading-5 text-slate-500">PetraPlan-Prüfworker in isolierter Testumgebung geprüft. Online-Prüfung bleibt bis zur sicheren Serveranbindung deaktiviert.</p>}
     </main>
   )
 }
