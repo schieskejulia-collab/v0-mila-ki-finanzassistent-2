@@ -62,7 +62,7 @@ Die Ergebnisse belegen den technischen Validatorlauf sowie die gezielte OCR-Zahl
 
 ## Nächster Schritt
 
-Einen gesonderten dauerhaft verfügbaren Worker-Host mit sicherem Datenpfad abnehmen und erst dann die bestehende E-Rechnungsmaske über eine geschützte, hash-gebundene Schnittstelle verbinden. Kein VA-Arbeitsplatz, keine Mandantenpflicht und kein Schreibzugriff als Voraussetzung.
+Die geschützte, hash- und HMAC-gebundene Schnittstelle samt E-Rechnungsmaske ist vorbereitet, bleibt jedoch deaktiviert. Einen gesonderten dauerhaft verfügbaren Worker-Host mit sicherem Datenpfad abnehmen und erst anschließend den Remote-Pilot explizit freischalten. Kein VA-Arbeitsplatz, keine Mandantenpflicht und kein Schreibzugriff als Voraussetzung.
 
 **Grenze des V1.3-Piloten:** PDF/A-3b plus konservativer Einzelanhang-/XMP-/CII-/OCR-Abgleich (expliziter EUR-Zahlbetrag und eine deutsche IBAN), kein vollständiges ZUGFeRD-Zertifikat und keine Prüfung sämtlicher Sichtfelder. Übereinstimmende, aber gemeinsam manipulierte Bankdaten können ohne unabhängige Referenz nicht erkannt werden. Kein automatischer Zahlungs-, Buchungs- oder Freigabeschritt.
 
@@ -70,4 +70,4 @@ Einen gesonderten dauerhaft verfügbaren Worker-Host mit sicherem Datenpfad abne
 
 [GitHub Actions – Lauf 52930106241](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52930106241), Codecommit `93ff5d9fb631ffc40ac5b42fc2dc1e2d9514040f`: **16/16** Gegenproben bestanden. Der Installer wurde per Signatur und Hash verifiziert; die Laufzeit-JAR wurde erneut gehasht, KoSIT und veraPDF tatsächlich ausgeführt. Alle 11 erforderlichen Isolationsmerkmale jeder Ausführung bestätigt. XRechnung und Factur-X EN 16931 erreichten `READY_FOR_REVIEW` mit akzeptierter PDF/A-3b-Prüfung, gültigem XML-Nachweis und übereinstimmender Hybridstruktur. Abweichender Zahlbetrag oder IBAN, XMP-Konflikt, ungültiges PDF/A, fehlende/mehrere Anhänge, fehlende AF-Zuordnung und mehrdeutiger Betrag wurden blockiert. Keine Freigabe.
 
-Der nächste Layer ist separat beschrieben: [Remote-Pilot und Aktivierungssperren](PETRAPLAN-REMOTE-PILOT.md).
+Der gemeinsame [CI-Nachweis 52931136465](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52931136465) am Codecommit `6021bff3bb7a86ea806d642bdcf80edd23b26b0a` bestätigt erneut 16/16 Container-Gegenproben sowie den echten signierten Loopback-/Docker-Gateway-Test. Der nächste Layer ist separat beschrieben: [Remote-Pilot und Aktivierungssperren](PETRAPLAN-REMOTE-PILOT.md).

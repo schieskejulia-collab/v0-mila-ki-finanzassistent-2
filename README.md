@@ -13,7 +13,7 @@ Nach der Anmeldung öffnet sich die Startseite. Auf dem Handy sind die fünf Ber
 | Bereich | App-Pfad | Was geht hier? |
 | --- | --- | --- |
 | [Start](app/sicher/page.tsx) | `/sicher` | Direkter Einstieg in die Finanzwerkzeuge |
-| [E-Rechnung](app/e-rechnung/page.tsx) | `/e-rechnung` | XML oder PDF auswählen; Format-Hinweise und SHA-256-Dateifingerabdruck erhalten |
+| [E-Rechnung](app/e-rechnung/page.tsx) | `/e-rechnung` | XML oder PDF auswählen; Format-Hinweise und SHA-256-Dateifingerabdruck erhalten. Isolierter XML-/PDF-A-Prüfpilot vorbereitet, online noch gesperrt. |
 | [Belege](app/belege/page.tsx) | `/belege` | PDF, JPEG, PNG oder WebP lokal vorprüfen; auf Wunsch KI-Auslesevorschläge erhalten |
 | [Assistent](app/chat/page.tsx) | `/chat` | Fragen zu E-Rechnungen, Belegen und Prüfschritten stellen |
 | [Profil](app/profil/page.tsx) | `/profil` | Eigenes Konto ansehen, abmelden und Datenschutzinformationen öffnen |
@@ -72,18 +72,25 @@ Die lokalen Tests nutzen fiktive Daten und simulierte Dienste. Für autorisierte
 
 Keine Geheimnisse ins Repository schreiben. Kein fremdes oder unautorisiertes Datenbankprojekt verbinden.
 
+## Was bereits nachweislich funktioniert (31.12.2026)
+
+- **100/100 lokale Tests**: Eingangsgrenzen, Authentifizierung, Originalhash, Signatur, Replay- und Fehlerpfade (teilweise simulierte Dienste).
+- **16/16 echte Container-Gegenproben**, darunter zwei fiktive PDF/A-3b-Rechnungen mit akzeptiertem KoSIT-Nachweis und übereinstimmenden geprüften Hybridfeldern.
+- **Echte signierte Loopback-Anfrage** an den unveränderlichen Docker-Worker erfolgreich: unautorisierte Anfrage abgelehnt, signierte Anfrage verarbeitet, Originalhash und bereinigtes Ergebnis zurück, keine Freigabe.
+- [Gemeinsamer CI-Nachweis](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52931136465) am Codecommit `6021bff3bb7a86ea806d642bdcf80edd23b26b0a`. Netlify-Build der Entwicklungsvorschau erfolgreich. Kein dauerhafter Worker-Host, keine Aktivierung der Onlineprüfung und keine TLS-/Netlify-Ende-zu-Ende-Abnahme.
+
 ## Nächste Schritte: PetraPlan-Prüfmotor
 
 - [x] Eigenständige Finanzoberfläche ohne aktiven VA-Arbeitsplatz
 - [x] Lokale Dateiformat-Vorprüfung, Fingerabdruck, optionales KI-Auslesen
 - [x] Vorhandenen PetraPlan-Runner übernommen und eigenständige lokale, geschützte Dateischnittstelle vorbereitet; ausschließlich synthetische Gegenproben
 - [x] Getrennten Ein-Dokument-Docker-Worker mit gepinnten KoSIT-Ressourcen, Ressourcenlimits und Fail-Closed-Startprüfung vorbereitet; [echter Docker-/KoSIT-Lauf: sechs von sechs Gegenproben bestanden](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52910965287)
-- [ ] Sicheren dauerhaften Worker-Host abnehmen; erst dann E-Rechnungsmaske anschließen
 - [x] Archivierten Hybrid-Prüfmotor V1.3 übernommen, separaten PDF/A-3b-/CII-/OCR-Prüfpfad mit gepinntem veraPDF und zehn fiktiven Gegenproben vorbereitet
 - [x] [Echter Hybrid-/PDF-A-Lauf: 16/16 Gegenproben bestanden](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52930106241), zwei positive PDF-Fälle fachlich zu prüfen; Prüfgrenzen gelten weiter
 - [x] Authentifizierten, hash- und HMAC-gebundenen Pilot-Transport sowie E-Rechnung-Oberfläche vorbereitet, standardmäßig deaktiviert
-- [ ] Transport auf tatsächlichem Host über TLS und Netlify prüfen, Datenschutz- und Betriebsabnahme
-- [ ] Authentifizierte Ende-zu-Ende-Tests, Sicherheits- und Datenschutzabnahme
+- [x] [Echte signierte Loopback-/Docker-Gegenprobe bestanden](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52931136465)
+- [ ] Geeigneten dauerhaften Worker-Host auswählen, einrichten und härten; Transport über TLS und Netlify mit fiktiven Dateien abnehmen
+- [ ] Datenschutz-/Betriebsabnahme, Pilotkonto explizit freischalten; bis dahin keine echten Rechnungen hochladen
 
 Mila erklärt und bereitet vor. Die fachliche Entscheidung bleibt beim Menschen.
 
