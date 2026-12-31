@@ -10,7 +10,8 @@ COPY worker/petraplan/engine/requirements.txt engine/requirements.txt
 RUN /opt/invoice-python/bin/pip install --no-cache-dir --only-binary=:all: -r engine/requirements.txt
 COPY worker/petraplan/engine/ engine/
 # The archived setup verifies the release JAR, ZIP and all 97 configuration files.
-RUN /opt/invoice-python/bin/python engine/pruefen.py setup --resources /opt/petraplan/resources
+RUN /opt/invoice-python/bin/python engine/pruefen.py setup --resources /opt/petraplan/resources \
+    && chmod -R a+rX /opt/petraplan/resources
 COPY lib/petraplan/petraplan-local-runner.mjs lib/petraplan/petraplan-workspace.mjs lib/
 COPY worker/petraplan/isolation.mjs worker/petraplan/entry.mjs worker/petraplan/make-hybrid.py ./
 USER 1000:1000
