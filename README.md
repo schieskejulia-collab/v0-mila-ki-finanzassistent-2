@@ -40,6 +40,7 @@ Die aktuelle Entwicklungsvorschau findest du über den Netlify-Check des [Entwur
 | Finanzassistent | [Chat](components/ui/mila-chat.tsx), [Serverrolle](lib/finance-assistant-role.ts), [API](app/api/chat/route.ts) |
 | Abgrenzung alter Oberflächen | [Produkt-Routen](proxy.ts), [Navigation](components/bottom-nav.tsx) |
 | Lokaler PetraPlan-Pilot (nicht auf Netlify aktiv) | [Standalone-Prüfbrücke](docs/PETRAPLAN-STANDALONE-PILOT.md) |
+| Isolierter Prüfworker / KoSIT-Teststand | [Worker](worker/petraplan/), [CI-Gegenproben](.github/workflows/petraplan-worker-proof.yml) |
 | Gegenproben | [tests/](tests/) |
 
 **Stack:** Next.js 16 · React 19 · TypeScript · Tailwind CSS · Supabase · Groq · Netlify als Zielhosting.
@@ -75,9 +76,10 @@ Keine Geheimnisse ins Repository schreiben. Kein fremdes oder unautorisiertes Da
 - [x] Eigenständige Finanzoberfläche ohne aktiven VA-Arbeitsplatz
 - [x] Lokale Dateiformat-Vorprüfung, Fingerabdruck, optionales KI-Auslesen
 - [x] Vorhandenen PetraPlan-Runner übernommen und eigenständige lokale, geschützte Dateischnittstelle vorbereitet; ausschließlich synthetische Gegenproben
-- [ ] Abgesicherte Worker-Laufzeit abnehmen und die gehostete E-Rechnungsmaske anschließen: PDF/OCR und XML vergleichen, Widersprüche nachvollziehbar darstellen
-- [ ] Versionierte technische Nachweise für XRechnung/ZUGFeRD/KoSIT und Rechenregeln
-- [ ] Isolierte Parser-Laufzeit und dokumentgebundene Prüfergebnisse
+- [x] Getrennten Ein-Dokument-Docker-Worker mit gepinnten KoSIT-Ressourcen, Ressourcenlimits und Fail-Closed-Startprüfung vorbereitet; synthetische CI-Gegenproben definiert
+- [ ] Tatsächlichen Docker-/KoSIT-Prüflauf nachweisen und sicheren dauerhaften Worker-Host abnehmen; erst dann E-Rechnungsmaske anschließen
+- [ ] Vollständige technische Nachweise für XRechnung/ZUGFeRD/KoSIT und Rechenregeln einschließlich hybrider PDF/A-Belege
+- [ ] Produktiver, authentifizierter Transport zum isolierten Parser und dokumentgebundene Prüfergebnisse
 - [ ] Authentifizierte Ende-zu-Ende-Tests, Sicherheits- und Datenschutzabnahme
 
 Mila erklärt und bereitet vor. Die fachliche Entscheidung bleibt beim Menschen.

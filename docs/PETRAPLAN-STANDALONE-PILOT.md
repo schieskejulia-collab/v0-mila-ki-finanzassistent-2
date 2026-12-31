@@ -20,7 +20,7 @@ Die Route bleibt in Produktions-, Vercel- und Netlify-Umgebungen deaktiviert. Si
 - Verifizierter Worker-Guard (`MILA_PETRAPLAN_WORKER_GUARD`), Bubblewrap, kein aktiver Swap, RAM-Workspace, /usr/bin/python3, benötigte Python-/Java-/OCR-Abhängigkeiten; ggf. gepinnter veraPDF-JAR (`MILA_PETRAPLAN_VERAPDF_JAR`). Keine unisolierte Fallback-Ausführung in der HTTP-Route.
 - Keine Server- oder Dienstschlüssel im Parser-Environment.
 
-**Noch keine betriebliche Freigabe.** Der geschützte Worker wurde in der aktuellen Testumgebung nicht erfolgreich gestartet (Bubblewrap-Netzwerknamespace nicht verfügbar). Guard-Installation und Ressourcen fehlen; KoSIT wurde nicht neu ausgeführt. Vor einem Hostbetrieb sind die tatsächlichen Isolationseigenschaften, Worker-Grenzen, Ressourcenintegrität, Authentifizierung und Datenschutz separat zu verifizieren. Es wird keine reale Kundenunterlage für diese Tests verwendet.
+**Noch keine betriebliche Freigabe.** Der Bubblewrap-Netzwerknamespace ist in der lokalen Entwicklungsumgebung nicht verfügbar; deshalb bleibt die HTTP-Route dort fail-closed. Der separate Docker-Prüfstand unten umgeht diese Einschränkung nicht durch einen unisolierten Fallback, sondern verwendet eine andere, ausdrücklich begrenzte Laufzeit. Vor einem Hostbetrieb sind die tatsächlichen Isolationseigenschaften, Worker-Grenzen, Ressourcenintegrität, Authentifizierung und Datenschutz separat zu verifizieren. Es wird keine reale Kundenunterlage für diese Tests verwendet.
 
 ## Gegenproben
 
@@ -28,6 +28,25 @@ Die Route bleibt in Produktions-, Vercel- und Netlify-Umgebungen deaktiviert. Si
 - Optionales, ausdrücklich lokales synthetisches Regressionsexperiment: `TEST_PETRAPLAN_ROOT=/absoluter/lokaler/motor TEST_PETRAPLAN_PYTHON=/absolutes/python node --test tests/petraplan-standalone.test.mjs`. Der absichtlich unisolierte Testaufruf des Originalmotors ist ausschließlich in der generierten Testfixture enthalten, niemals in der HTTP-Route.
 - Gegenprobe 119,00 EUR eingebettetes XML vs. visuell 120,00 EUR erzeugt `PDF_XML_PAYABLE_DIFFERENT`; Kontroll-PDF mit visuell 119,00 EUR erzeugt diese Abweichung nicht. Beide bleiben ohne KoSIT-Regelressourcen BLOCKED, ohne Freigabe.
 
+## Separater Prüfworker: Docker / CI
+
+Unter [`worker/petraplan/`](../worker/petraplan/) liegt der archivierte Prüfmotor v1.2 mit den benötigten Python-Modulen und einer neuen, vom Webserver getrennten Ein-Dokument-Laufzeit. Der Image-Build lädt ausschließlich die festgelegten öffentlichen Validatorressourcen: KoSIT Validator 1.6.3, XRechnung-Konfiguration 2026-08-31; SHA-256 für JAR, Archiv und alle 97 Konfigurationsdateien sind im Manifest gepinnt. Die Regelressourcen werden während der Prüfung erneut auf Integrität geprüft.
+
+- Keine Webschnittstelle, kein Datenbankzugriff, kein veröffentlichter Port, keine Zugangsschlüssel und keine Host-Verzeichnisse als Mount.
+- Ein Container pro Datei (max. 8 MiB), stdin → bereinigte JSON-Befunde mit Original- und Berichtshashes → Ende. Keine Originaldatei oder vollständigen Originalberichte in der Ausgabe; keine Freigabe.
+- Laufzeit ohne Netzwerk, read-only Root, RAM-Arbeitsbereich ohne Swap, nicht-root, keine Linux-Capabilities, NoNewPrivs/Seccomp, 2 GiB RAM, 2 CPUs, 128 Prozesse, Zeitlimit. Der Entrypoint prüft die erforderlichen Eigenschaften vor der Dokumentverarbeitung; fehlender Nachweis führt zur Sperre. Der vertrauenswürdige Host muss die Docker-Startparameter auch tatsächlich durchsetzen.
+- Der GitHub-CI-Workflow [`petraplan-worker-proof.yml`](../.github/workflows/petraplan-worker-proof.yml) führt sechs synthetische/öffentliche Gegenproben aus: positive UBL und CII, fehlerhafter UBL-Zahlbetrag, defektes XML, passender und abweichender PDF/Zahlbetrag mit unverändertem CII-Anhang. Die beiden PDF-Beispiele bleiben ohne vollständigen Hybrid-/PDF-A-Nachweis gesperrt.
+- Nur der CI-Testhost schaltet ggf. seinen Swap ab. Nicht auf einem Produktivsystem ausführen. Tests benötigen Docker, Linux mit cgroup v2 und einen geeigneten Runner ohne Swap; GitHub Actions ist kein dauerhaft erreichbarer Prüfserver.
+
+Lokaler reproduzierbarer Test auf einem eigens dafür vorgesehenen Host, mit öffentlichen Testdateien:
+
+```bash
+docker build -f worker/petraplan/Dockerfile -t mila-petraplan-worker:test .
+python3 worker/petraplan/proof.py
+```
+
+Die erfolgreiche Ausführung ist separat in den CI-Protokollen nachzuweisen. Das Image ist nicht als produktiver Dienst eingerichtet. Keine Rechnung aus der Netlify-Oberfläche wird damit verarbeitet.
+
 ## Nächster Schritt
 
-Eine gesonderte abgesicherte Worker-Laufzeit mit gepinnten Validatoren aufsetzen und abnehmen, anschließend die bestehende E-Rechnungsmaske über eine geschützte, hash-gebundene Schnittstelle verbinden. Kein VA-Arbeitsplatz, keine Mandantenpflicht und kein Schreibzugriff als Voraussetzung.
+Den tatsächlichen Prüfstandlauf nachweisen, vollständige Hybrid-/PDF-A-Evidenz ergänzen, einen gesonderten dauerhaft verfügbaren Worker-Host mit sicherem Datenpfad abnehmen und erst dann die bestehende E-Rechnungsmaske über eine geschützte, hash-gebundene Schnittstelle verbinden. Kein VA-Arbeitsplatz, keine Mandantenpflicht und kein Schreibzugriff als Voraussetzung.

@@ -1,0 +1,37 @@
+name: PetraPlan isolated worker proof
+
+on:
+  pull_request:
+    paths:
+      - 'worker/petraplan/**'
+      - 'lib/petraplan/**'
+      - 'tests/petraplan-worker-isolation.test.mjs'
+      - '.github/workflows/petraplan-worker-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: petraplan-worker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test worker boundary before running container
+        run: node --test tests/petraplan-worker-isolation.test.mjs
+      - name: Turn off swap on this disposable CI runner only
+        run: sudo swapoff -a
+      - name: Build isolation-only worker with pinned KoSIT resources
+        run: docker build -f worker/petraplan/Dockerfile -t mila-petraplan-worker:test .
+      - name: Real KoSIT and PDF/XML synthetic counterchecks
+        run: python3 worker/petraplan/proof.py

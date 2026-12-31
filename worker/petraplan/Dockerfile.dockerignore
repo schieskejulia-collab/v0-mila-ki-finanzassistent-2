@@ -1,0 +1,12 @@
+**
+!worker/
+!worker/petraplan/
+!worker/petraplan/engine/
+!worker/petraplan/engine/**
+!worker/petraplan/isolation.mjs
+!worker/petraplan/entry.mjs
+!worker/petraplan/make-hybrid.py
+!lib/
+!lib/petraplan/
+!lib/petraplan/petraplan-local-runner.mjs
+!lib/petraplan/petraplan-workspace.mjs
