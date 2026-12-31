@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { watchUnreadNotifications } from '@/lib/notification-watcher'
 
 type NotificationBellProps = {
   variant?: 'floating' | 'toolbar'
@@ -28,25 +29,7 @@ export function NotificationBell({ variant = 'floating' }: NotificationBellProps
   useEffect(() => {
     if (hidden) return
 
-    async function refresh() {
-      const { count, error } = await supabase
-        .from('notifications')
-        .select('id', { count: 'exact', head: true })
-        .is('read_at', null)
-
-      if (!error) setUnread(count || 0)
-    }
-
-    void refresh()
-
-    const channel = supabase
-      .channel('mila-notification-bell')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => void refresh())
-      .subscribe()
-
-    return () => {
-      void supabase.removeChannel(channel)
-    }
+    return watchUnreadNotifications(supabase, setUnread)
   }, [hidden])
 
   if (hidden) return null

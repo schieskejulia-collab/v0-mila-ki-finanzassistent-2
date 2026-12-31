@@ -4,7 +4,7 @@ values (
   'client-uploads',
   false,
   10485760,
-  array['application/pdf','image/jpeg','image/png','image/webp']
+  array['application/pdf','image/jpeg','image/png','image/webp','application/xml']
 )
 on conflict (id) do update set
   public = excluded.public,

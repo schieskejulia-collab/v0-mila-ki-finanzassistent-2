@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { getActiveClientId, supabase } from '@/lib/supabase'
 
 export function ReceiptUpload({
   onScanSuccess,
@@ -17,7 +18,19 @@ export function ReceiptUpload({
   setIsScanning(true)
 
   try {
-    const isPdf = file.type === 'application/pdf'
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+    const session = sessionData.session
+    if (sessionError || !session?.access_token) throw new Error('Bitte neu anmelden.')
+    const activeClient = getActiveClientId()
+    const owner = session.user.id
+    async function currentToken() {
+      const { data: current, error: currentError } = await supabase.auth.getSession()
+      if (currentError || current.session?.user.id !== owner || !current.session?.access_token || getActiveClientId() !== activeClient) {
+        throw new Error('Konto oder Akte wurde gewechselt. Bitte den Scan neu starten.')
+      }
+      return current.session.access_token
+    }
+    const isPdf = file.type === 'application/pdf' || ((!file.type || file.type === 'application/octet-stream') && /\.pdf$/i.test(file.name))
 
     setStatusText(isPdf ? 'PDF wird vorbereitet...' : 'Bild wird vorbereitet...')
 
@@ -31,6 +44,7 @@ export function ReceiptUpload({
 
       res = await fetch('/api/mila/scan-document', {
         method: 'POST',
+        headers: { Authorization: `Bearer ${await currentToken()}` },
         body: formData,
       })
     } else {
@@ -40,16 +54,18 @@ export function ReceiptUpload({
 
       res = await fetch('/api/mila/scan-receipt', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await currentToken()}` },
         body: JSON.stringify({ imageBase64: optimizedBase64 }),
       })
     }
+
+    await currentToken()
 
     const contentType = res.headers.get('content-type') || ''
 
     if (!contentType.includes('application/json')) {
       throw new Error(
-        'Der Scanner hat keine gÃ¼ltige Antwort erhalten. Bitte nochmal versuchen.'
+        'Der Scanner hat keine gültige Antwort erhalten. Bitte nochmal versuchen.'
       )
     }
 
@@ -65,10 +81,10 @@ export function ReceiptUpload({
 const scanPayload = json.data?.data || json.data
 
 if (scanPayload && onScanSuccess) {
+  await currentToken()
   onScanSuccess(scanPayload, file)
 }
   } catch (err: any) {
-    console.error('Scanner Error:', err)
     setStatusText(
       err?.message ||
         'Die Datei konnte gerade nicht gelesen werden. Bitte erneut versuchen.'
@@ -88,14 +104,14 @@ if (scanPayload && onScanSuccess) {
   return (
     <div className="w-full">
       <label className="flex w-full cursor-pointer flex-col items-center justify-center rounded-[2rem] border-2 border-dashed border-violet-200 bg-violet-50/70 p-5 text-center transition-all active:scale-[0.99]">
-        <span className="text-3xl">{isScanning ? 'â³' : 'ð¸'}</span>
+        <span className="text-3xl">{isScanning ? '⏳' : '📸'}</span>
 
         <p className="mt-2 text-sm font-black text-slate-800">
           {isScanning ? statusText : 'Beleg fotografieren oder hochladen'}
         </p>
 
         <p className="mt-1 text-xs font-semibold text-slate-400">
-  Mila liest Bilder und PDF-Dokumente automatisch aus.
+  Mila liest Bilder und PDF-Dokumente automatisch aus. Beim KI-Scan wird der PDF-Text bzw. das aufbereitete Belegbild an Groq gesendet. Nur dafür freigegebene Unterlagen verwenden.
 </p>
 
         <input

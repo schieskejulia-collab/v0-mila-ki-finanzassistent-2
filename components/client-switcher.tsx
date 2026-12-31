@@ -45,6 +45,7 @@ function persistActiveClient(id: string) {
     window.localStorage.removeItem(ACTIVE_CLIENT_KEY)
     document.cookie = `${ACTIVE_CLIENT_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`
   }
+  window.dispatchEvent(new Event('mila-active-client-change'))
 }
 
 export function ClientSwitcher() {

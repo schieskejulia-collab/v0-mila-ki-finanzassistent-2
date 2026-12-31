@@ -1,589 +1,179 @@
 'use client'
 
-import React, {
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
-import { calculateFinanceScore } from '../../lib/calculations'
-import { useFinance } from '../../lib/store'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import Link from 'next/link'
+import { supabase } from '@/lib/supabase'
+import { FINANCE_ASSISTANT_NAME, FINANCE_ASSISTANT_WELCOME, FINANCE_ASSISTANT_STARTERS } from '@/lib/finance-assistant-role'
 
-interface Message {
+type Message = {
   id: string
   role: 'user' | 'assistant'
   content: string
 }
 
-const starterMessages = [
-  'Ich mache mir gerade Sorgen um meine Finanzen...',
-  'Wie viel Geld ist aktuell wirklich frei verfügbar?',
-  'Welche Zahlung sollte ich als Nächstes erledigen?',
-]
-
-function createWelcomeMessage(
-  userName?: string
-): Message {
-  const cleanName = String(
-    userName || ''
-  ).trim()
-
-  return {
-    id: 'welcome',
-    role: 'assistant',
-    content: cleanName
-      ? `Schön, dass du da bist, ${cleanName} 🌸 Egal ob du Zahlen prüfen möchtest oder dir gerade etwas Sorgen macht – wir sortieren gemeinsam, was wirklich wichtig ist. Womit soll ich anfangen?`
-      : 'Schön, dass du da bist 🌸 Egal ob du Zahlen prüfen möchtest oder dir gerade etwas Sorgen macht – wir sortieren gemeinsam, was wirklich wichtig ist. Womit soll ich anfangen?',
-  }
-}
+type Scope = { userId: string }
+const emptyScope: Scope = { userId: '' }
 
 export function MilaChat() {
-  const {
-    summary,
-    incomes = [],
-    expenses = [],
-    budgetStatus,
-    milaFeedback,
-    userName,
-    userStatus,
-    vatStatus,
-    obligations = [],
-    documents = [],
-  } = useFinance()
-
-  const [messages, setMessages] =
-    useState<Message[]>([
-      createWelcomeMessage(userName),
-    ])
-
-  const [input, setInput] =
-    useState('')
-
-  const [isLoading, setIsLoading] =
-    useState(false)
-
-  const chatEndRef =
-    useRef<HTMLDivElement>(null)
-
-  const openObligations = Array.isArray(obligations)
-  ? obligations.filter((item: any) => {
-      const status = String(item?.status || '').toLowerCase()
-
-      return (
-        status !== 'bezahlt' &&
-        status !== 'erledigt' &&
-        status !== 'paid'
-      )
-    })
-  : []
-
-const overdueObligationCount = openObligations.filter((item: any) => {
-  const dueDate = item?.dueDate || item?.due_date
-
-  if (!dueDate) return false
-
-  const dueTime = new Date(dueDate).getTime()
-
-  return (
-    Number.isFinite(dueTime) &&
-    dueTime < new Date().setHours(0, 0, 0, 0)
-  )
-}).length
-
-const financeScore = calculateFinanceScore({
-  balance: Number(summary?.balance ?? 0),
-
-  totalIncomes: Number(
-    summary?.totalIncomes ??
-      summary?.totalIncome ??
-      0
-  ),
-
-  totalExpenses: Number(
-    summary?.totalExpenses ?? 0
-  ),
-
-  openCount: openObligations.length,
-
-  overdueCount: overdueObligationCount,
-})
-
-
-  useEffect(() => {
-    try {
-      const saved =
-        localStorage.getItem('mila-chat')
-
-      if (!saved) {
-        setMessages([
-          createWelcomeMessage(userName),
-        ])
-        return
-      }
-
-      const parsed = JSON.parse(saved)
-
-      if (
-        Array.isArray(parsed) &&
-        parsed.length > 0
-      ) {
-        setMessages(parsed)
-        return
-      }
-
-      setMessages([
-        createWelcomeMessage(userName),
-      ])
-    } catch {
-      localStorage.removeItem(
-        'mila-chat'
-      )
-
-      setMessages([
-        createWelcomeMessage(userName),
-      ])
-    }
-  }, [])
-
-  useEffect(() => {
-    setMessages((previous) => {
-      if (
-        previous.length !== 1 ||
-        previous[0]?.id !== 'welcome'
-      ) {
-        return previous
-      }
-
-      return [
-        createWelcomeMessage(userName),
-      ]
-    })
-  }, [userName])
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({
-      behavior: 'smooth',
-    })
-  }, [messages, isLoading])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        'mila-chat',
-        JSON.stringify(
-          messages.slice(-30)
-        )
-      )
-    } catch (error) {
-      console.error(
-        'Chatverlauf konnte nicht gespeichert werden:',
-        error
-      )
-    }
-  }, [messages])
-
-  async function sendMessage(
-    text?: string
-  ) {
-    const content = (
-      text ?? input
-    ).trim()
-
-    if (!content || isLoading) {
-      return
-    }
-
-    const userMessage: Message = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      content,
-    }
-
-    const nextMessages = [
-      ...messages,
-      userMessage,
-    ]
-
-    setMessages(nextMessages)
-    setInput('')
-    setIsLoading(true)
-
-    try {
-      const response = await fetch(
-        '/api/chat',
-        {
-          method: 'POST',
-
-          headers: {
-            'Content-Type':
-              'application/json',
-          },
-
-          body: JSON.stringify({
-            message:
-              userMessage.content,
-
-            messages: nextMessages
-              .slice(-12)
-              .map((message) => ({
-                role: message.role,
-                content:
-                  message.content,
-              })),
-
-            userName,
-            userStatus,
-
-            context: {
-              profile: {
-                userName:
-                  userName || '',
-                userStatus:
-                  userStatus || '',
-                vatStatus:
-                  vatStatus || '',
-              },
-
-              summary: {
-                totalIncomes: Number(
-                  summary
-                    ?.totalIncomes ??
-                    summary
-                      ?.totalIncome ??
-                    0
-                ),
-
-                totalExpenses: Number(
-                  summary
-                    ?.totalExpenses ??
-                    0
-                ),
-
-                balance: Number(
-                  summary?.balance ??
-                    0
-                ),
-
-                profit: Number(
-                  summary?.profit ??
-                    summary?.balance ??
-                    0
-                ),
-              },
-
-              financeScore,
-
-              budgetStatus:
-                budgetStatus || null,
-
-              milaFeedback:
-                milaFeedback || '',
-
-              incomes: Array.isArray(
-                incomes
-              )
-                ? incomes.slice(0, 10)
-                : [],
-
-              expenses: Array.isArray(
-                expenses
-              )
-                ? expenses.slice(0, 10)
-                : [],
-
-              obligations:
-                Array.isArray(
-                  obligations
-                )
-                  ? obligations.slice(
-                      0,
-                      10
-                    )
-                  : [],
-
-              documents:
-                Array.isArray(
-                  documents
-                )
-                  ? documents.slice(
-                      0,
-                      10
-                    )
-                  : [],
-
-              counts: {
-                incomeCount:
-                  Array.isArray(
-                    incomes
-                  )
-                    ? incomes.length
-                    : 0,
-
-                expenseCount:
-                  Array.isArray(
-                    expenses
-                  )
-                    ? expenses.length
-                    : 0,
-
-                obligationCount:
-                  Array.isArray(
-                    obligations
-                  )
-                    ? obligations.length
-                    : 0,
-
-                documentCount:
-                  Array.isArray(
-                    documents
-                  )
-                    ? documents.length
-                    : 0,
-              },
-            },
-
-            systemInstruction: `
-Du bist Mila 🌸, eine persönliche Finanzbegleiterin.
-
-Name der Person: ${
-              userName ||
-              'nicht angegeben'
-            }
-
-Status: ${
-              userStatus ||
-              'nicht angegeben'
-            }
-
-Umsatzsteuerstatus: ${
-              vatStatus ||
-              'nicht angegeben'
-            }
-
-Deine Regeln:
-
-- Antworte verständlich, warm und konkret.
-- Nutze zuerst die echten Daten aus dem bereitgestellten Kontext.
-- Erfinde niemals Beträge, Fristen, Buchungen, Dokumente oder Bewertungen.
-- Wenn Daten fehlen, sage klar und knapp, welche Angabe noch fehlt.
-- Wiederhole nicht bei jeder Antwort dieselben Satzanfänge.
-- Antworte normalerweise in höchstens 6 bis 8 Sätzen.
-- Verwende Listen nur, wenn sie die Antwort wirklich übersichtlicher machen.
-- Behandle überfällige Verpflichtungen und überfällige Einnahmen zuerst.
-- Unterscheide bei Rücklagen zwischen Steuer-Rücklage, Notreserve und frei verfügbarem Geld.
-- Bei finanziellen Sorgen beruhigst du zuerst kurz und nennst danach genau einen machbaren nächsten Schritt.
-- Nutze den Finanzscore aus context.financeScore, sofern er größer als 0 ist.
-- Erkläre einen vorhandenen Finanzscore anhand der vorhandenen Einnahmen, Ausgaben, Verpflichtungen und offenen Zahlungen.
-- Sage niemals, du kennst den Finanzscore nicht, wenn context.financeScore einen Wert enthält.
-- Gib keine verbindliche Steuerberatung, Rechtsberatung oder Anlageberatung.
-- Sprich die Person mit ihrem Namen an, wenn einer vorhanden ist.
-- Wenn eine konkrete Handlung sinnvoll ist, beende deine Antwort mit genau einer passenden Rückfrage.
-            `,
-          }),
-        }
-      )
-
-      if (!response.ok) {
-        const errorText =
-          await response.text()
-
-        throw new Error(
-          `Chat-Anfrage fehlgeschlagen (${response.status}): ${errorText}`
-        )
-      }
-
-      const data =
-        await response.json()
-
-      const reply =
-        typeof data?.reply ===
-          'string' &&
-        data.reply.trim()
-          ? data.reply.trim()
-          : 'Ich bin da, aber meine Gedanken haben sich gerade kurz verheddert. Sag es mir ruhig noch einmal. 🌸'
-
-      const milaMessage: Message = {
-        id: `assistant-${Date.now()}`,
-        role: 'assistant',
-        content: reply,
-      }
-
-      setMessages((previous) => [
-        ...previous,
-        milaMessage,
-      ])
-    } catch (error) {
-      console.error(
-        'Fehler beim Chatten:',
-        error
-      )
-
-      setMessages((previous) => [
-        ...previous,
-        {
-          id: `error-${Date.now()}`,
-          role: 'assistant',
-          content:
-            'Meine Verbindung hakt gerade ein wenig. Deine Nachricht ist nicht verloren – versuch es bitte gleich noch einmal. 🌸',
-        },
-      ])
-    } finally {
+  const [scope, setScope] = useState<Scope>(emptyScope)
+  const [ready, setReady] = useState(false)
+  const [messages, setMessages] = useState<Message[]>([])
+  const [input, setInput] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState('')
+  const scopeRef = useRef<Scope>(emptyScope)
+  const requestRef = useRef<AbortController | null>(null)
+  const chatEndRef = useRef<HTMLDivElement>(null)
+
+  // A new conversation starts on each account change; old localStorage
+  // chats are intentionally neither loaded nor deleted.
+  function syncScope(next: Scope) {
+    const current = scopeRef.current
+    if (current.userId !== next.userId) {
+      requestRef.current?.abort()
+      requestRef.current = null
+      scopeRef.current = next
+      setScope(next)
+      setMessages([])
+      setInput('')
+      setError('')
       setIsLoading(false)
     }
   }
 
-  function handleSubmit(
-    event: React.FormEvent
-  ) {
-    event.preventDefault()
-    sendMessage()
-  }
-
-  function clearChat() {
-    const confirmed = confirm(
-      'Möchtest du den Chatverlauf wirklich zurücksetzen?'
-    )
-
-    if (!confirmed) {
-      return
+  useEffect(() => {
+    let mounted = true
+    let receivedAuthEvent = false
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return
+      receivedAuthEvent = true
+      syncScope({ userId: session?.user?.id || '' })
+      setReady(true)
+    })
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!mounted || receivedAuthEvent) return
+      syncScope({ userId: session?.user?.id || '' })
+      setReady(true)
+    }).catch(() => { if (mounted) setReady(true) })
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
+      requestRef.current?.abort()
+      requestRef.current = null
     }
+  }, [])
 
-    const fresh = [
-      createWelcomeMessage(userName),
-    ]
+  useEffect(() => {
+    if (messages.length) chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [messages, isLoading])
 
-    setMessages(fresh)
-
-    localStorage.setItem(
-      'mila-chat',
-      JSON.stringify(fresh)
-    )
+  function reset() {
+    requestRef.current?.abort()
+    requestRef.current = null
+    setMessages([])
+    setInput('')
+    setError('')
+    setIsLoading(false)
   }
 
+  async function send(text: string) {
+    const clean = text.trim()
+    if (!scopeRef.current.userId || !clean || clean.length > 4000 || requestRef.current) return
+    const controller = new AbortController()
+    requestRef.current = controller
+    const requestedScope = scopeRef.current
+    setIsLoading(true)
+    setError('')
+    const id = Math.random().toString(36).slice(2)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (controller.signal.aborted) return
+      const freshScope = { userId: session?.user?.id || '' }
+      if (!session || freshScope.userId !== requestedScope.userId) {
+        syncScope(freshScope)
+        setError('Die Sitzung hat sich geändert. Bitte starte deine Frage erneut.')
+        return
+      }
+      const history = messages.slice(-8).map(({ role, content }) => ({ role, content }))
+      setMessages(previous => [...previous, { id: id + '-user', role: 'user', content: clean }])
+      setInput('')
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ message: clean, messages: history }),
+        signal: controller.signal,
+        cache: 'no-store',
+      })
+      const data = await response.json()
+      if (controller.signal.aborted || scopeRef.current !== requestedScope) return
+      if (!response.ok || !data.success || typeof data.reply !== 'string') {
+        setError(typeof data.reply === 'string' ? data.reply : 'Die Anfrage konnte nicht verarbeitet werden.')
+        setMessages(previous => previous.filter(message => message.id !== id + '-user'))
+        setInput(clean)
+        return
+      }
+      setMessages(previous => [...previous, { id: id + '-assistant', role: 'assistant', content: data.reply }])
+    } catch {
+      if (!controller.signal.aborted) {
+        setError('Die Verbindung ist gerade nicht verfügbar. Bitte erneut versuchen.')
+        setMessages(previous => previous.filter(message => message.id !== id + '-user'))
+        setInput(clean)
+      }
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null
+        setIsLoading(false)
+      }
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void send(input)
+  }
+
+  const enabled = ready && Boolean(scope.userId)
   return (
-    <div className="mx-4 my-2 flex h-[calc(100dvh-180px)] flex-col overflow-hidden rounded-[2rem] border border-violet-100 bg-white shadow-sm">
-      {/* Header */}
-      <div className="flex items-center justify-between bg-purple-600 p-4 text-white shadow-sm">
-        <div>
-          <div className="flex items-center gap-2 text-sm font-black tracking-wide">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-
-            Mila 🌸
-          </div>
-
-          <p className="mt-0.5 text-[11px] font-medium text-purple-100">
-            Dein persönlicher
-            Finanzanker
-          </p>
+    <section className="mx-auto w-full max-w-2xl overflow-hidden rounded-[2rem] border border-violet-100 bg-white shadow-sm">
+      <header className="flex items-center justify-between gap-3 bg-violet-600 px-5 py-5 text-white">
+        <div className="min-w-0">
+          <h1 className="text-xl font-black tracking-tight">{FINANCE_ASSISTANT_NAME}</h1>
+          <p className="mt-1 text-xs font-medium text-violet-100">E-Rechnungen · Belege</p>
         </div>
-
-        <button
-          type="button"
-          onClick={clearChat}
-          className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/25 active:scale-95"
-        >
-          Reset
-        </button>
-      </div>
-
-      {/* Nachrichten */}
-      <div className="flex-1 space-y-4 overflow-y-auto bg-[#FAF9FD] p-4">
-        {messages.length <= 1 && (
-          <div className="space-y-2.5 pt-2">
-            <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Vorschläge zum Starten
-            </p>
-
-            {starterMessages.map(
-              (text) => (
-                <button
-                  key={text}
-                  type="button"
-                  onClick={() =>
-                    sendMessage(
-                      text
-                    )
-                  }
-                  disabled={
-                    isLoading
-                  }
-                  className="block w-full rounded-2xl border border-slate-100/50 bg-white p-3.5 text-left text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-[0.99] disabled:opacity-50"
-                >
-                  {text}
-                </button>
-              )
-            )}
-          </div>
-        )}
-
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={`flex ${
-              message.role ===
-              'user'
-                ? 'justify-end'
-                : 'justify-start'
-            }`}
-          >
-            <div
-              className={
-                message.role ===
-                'user'
-                  ? 'max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-none bg-purple-600 px-4 py-3 text-xs font-medium leading-relaxed text-white shadow-sm'
-                  : 'max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-bl-none border border-slate-100 bg-white px-4 py-3 text-xs font-medium leading-relaxed text-slate-700 shadow-sm'
-              }
-            >
-              {message.content}
+        <button type="button" onClick={reset} disabled={!messages.length && !input && !isLoading} className="shrink-0 rounded-xl bg-white/15 px-3 py-2 text-xs font-bold disabled:opacity-50">Neuer Chat</button>
+      </header>
+      <div className="space-y-4 p-4">
+        <p className="rounded-2xl bg-violet-50 p-4 text-sm leading-6 text-slate-800">{FINANCE_ASSISTANT_WELCOME}</p>
+        {!ready ? (
+          <p className="text-sm text-slate-500">Sitzung wird geprüft …</p>
+        ) : !enabled ? (
+          <Link href="/login" className="block rounded-xl bg-violet-600 p-3 text-center text-sm font-bold text-white">Anmelden, um Mila zu nutzen</Link>
+        ) : (
+          <>
+            <p className="text-xs leading-5 text-slate-500">Nur eingegebener Chattext wird an den KI-Dienst (Groq) übermittelt. Keine automatisch geladenen Konten- oder Dokumentdaten. Bitte keine vertraulichen Daten eingeben. Der Chatverlauf bleibt nur während dieser Sitzung im Fenster.</p>
+            <div className="grid gap-2">
+              {!messages.length && FINANCE_ASSISTANT_STARTERS.map(starter => (
+                <button key={starter} type="button" disabled={isLoading} onClick={() => void send(starter)} className="rounded-xl border border-slate-200 px-4 py-3 text-left text-sm font-semibold text-slate-800 disabled:opacity-50">{starter}</button>
+              ))}
             </div>
-          </div>
-        ))}
-
-        {isLoading && (
-          <div className="flex justify-start">
-            <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-none border border-slate-100 bg-white px-4 py-3 text-xs font-medium text-slate-400 shadow-sm">
-              <span className="inline-block h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
-
-              <span className="inline-block h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:0.2s]" />
-
-              <span className="inline-block h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:0.4s]" />
+            <div aria-live="polite" className="max-h-[55vh] space-y-3 overflow-y-auto">
+              {messages.map(message => (
+                <div key={message.id} className={message.role === 'user' ? 'ml-auto w-fit max-w-[88%] rounded-2xl bg-violet-600 px-4 py-3 text-sm leading-6 text-white' : 'mr-auto w-fit max-w-[94%] rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-800'}>
+                  <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                </div>
+              ))}
+              {isLoading && <p className="text-sm text-slate-500">Anfrage wird bearbeitet …</p>}
+              <div ref={chatEndRef} />
             </div>
-          </div>
+            {error && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
+            <form onSubmit={submit} className="flex items-end gap-2">
+              <textarea aria-label="Fachliche Frage" value={input} onChange={event => setInput(event.target.value)} maxLength={4000} rows={2} placeholder="Fachliche Frage eingeben …" className="min-w-0 flex-1 resize-none rounded-2xl border border-slate-200 p-3 text-base outline-none focus:border-violet-500" />
+              <button type="submit" disabled={!input.trim() || isLoading} className="rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">Senden</button>
+            </form>
+          </>
         )}
-
-        <div ref={chatEndRef} />
+        <p className="text-xs font-medium text-slate-500">Mila bereitet vor. Fachliche Entscheidungen und Freigaben bleiben beim Menschen.</p>
       </div>
-
-      {/* Eingabe */}
-      <form
-        onSubmit={handleSubmit}
-        className="flex gap-2 border-t border-purple-50 bg-white p-3"
-      >
-        <input
-          type="text"
-          value={input}
-          onChange={(event) =>
-            setInput(
-              event.target.value
-            )
-          }
-          placeholder="Was möchtest du gerade sortieren?"
-          disabled={isLoading}
-          className="min-w-0 flex-1 rounded-2xl bg-purple-50/60 px-4 py-3 text-xs font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:bg-purple-50 disabled:opacity-60"
-        />
-
-        <button
-          type="submit"
-          disabled={
-            isLoading ||
-            !input.trim()
-          }
-          className="rounded-2xl bg-purple-600 px-5 py-3 text-xs font-bold text-white transition active:scale-95 disabled:opacity-40"
-        >
-          {isLoading
-            ? '...'
-            : 'Senden'}
-        </button>
-      </form>
-    </div>
+    </section>
   )
 }

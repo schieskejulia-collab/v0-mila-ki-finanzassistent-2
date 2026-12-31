@@ -1,0 +1,45 @@
+name: PetraPlan isolated worker proof
+
+on:
+  pull_request:
+    paths:
+      - 'worker/petraplan/**'
+      - 'lib/petraplan/**'
+      - 'tests/petraplan-worker-isolation.test.mjs'
+      - 'tests/petraplan-remote.test.mjs'
+      - 'app/api/mila/petraplan/remote/**'
+      - '.github/workflows/petraplan-worker-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: petraplan-worker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-worker:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Synthetic regression suite before running container
+        run: node --test tests/*.test.mjs
+      - name: Turn off swap on this disposable CI runner only
+        run: sudo swapoff -a
+      - name: Build isolation-only worker with pinned KoSIT and veraPDF resources
+        run: docker build -f worker/petraplan/Dockerfile -t mila-petraplan-worker:test .
+      - name: Real KoSIT, veraPDF and PDF/XML synthetic counterchecks
+        run: python3 worker/petraplan/proof.py
+      - name: Signed loopback gateway with actual immutable isolated image
+        run: CI_PETRAPLAN_IMAGE_ID="$(docker image inspect --format '{{.Id}}' mila-petraplan-worker:test)" node worker/petraplan/host/proof.mjs
