@@ -39,6 +39,7 @@ Die aktuelle Entwicklungsvorschau findest du über den Netlify-Check des [Entwur
 | Geschützte Scan-APIs | [Dokument](app/api/mila/scan-document/route.ts), [Beleg](app/api/mila/scan-receipt/route.ts) |
 | Finanzassistent | [Chat](components/ui/mila-chat.tsx), [Serverrolle](lib/finance-assistant-role.ts), [API](app/api/chat/route.ts) |
 | Abgrenzung alter Oberflächen | [Produkt-Routen](proxy.ts), [Navigation](components/bottom-nav.tsx) |
+| Lokaler PetraPlan-Pilot (nicht auf Netlify aktiv) | [Standalone-Prüfbrücke](docs/PETRAPLAN-STANDALONE-PILOT.md) |
 | Gegenproben | [tests/](tests/) |
 
 **Stack:** Next.js 16 · React 19 · TypeScript · Tailwind CSS · Supabase · Groq · Netlify als Zielhosting.
@@ -73,7 +74,8 @@ Keine Geheimnisse ins Repository schreiben. Kein fremdes oder unautorisiertes Da
 
 - [x] Eigenständige Finanzoberfläche ohne aktiven VA-Arbeitsplatz
 - [x] Lokale Dateiformat-Vorprüfung, Fingerabdruck, optionales KI-Auslesen
-- [ ] PetraPlan-Prüfmotor anschließen: PDF/OCR und XML vergleichen, Widersprüche nachvollziehbar darstellen
+- [x] Vorhandenen PetraPlan-Runner übernommen und eigenständige lokale, geschützte Dateischnittstelle vorbereitet; ausschließlich synthetische Gegenproben
+- [ ] Abgesicherte Worker-Laufzeit abnehmen und die gehostete E-Rechnungsmaske anschließen: PDF/OCR und XML vergleichen, Widersprüche nachvollziehbar darstellen
 - [ ] Versionierte technische Nachweise für XRechnung/ZUGFeRD/KoSIT und Rechenregeln
 - [ ] Isolierte Parser-Laufzeit und dokumentgebundene Prüfergebnisse
 - [ ] Authentifizierte Ende-zu-Ende-Tests, Sicherheits- und Datenschutzabnahme
