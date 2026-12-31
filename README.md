@@ -41,6 +41,7 @@ Die aktuelle Entwicklungsvorschau findest du über den Netlify-Check des [Entwur
 | Abgrenzung alter Oberflächen | [Produkt-Routen](proxy.ts), [Navigation](components/bottom-nav.tsx) |
 | Lokaler PetraPlan-Pilot (nicht auf Netlify aktiv) | [Standalone-Prüfbrücke](docs/PETRAPLAN-STANDALONE-PILOT.md) |
 | Isolierter Prüfworker / KoSIT + PDF/A-Teststand | [Worker](worker/petraplan/), [CI-Gegenproben](.github/workflows/petraplan-worker-proof.yml) |
+| Dauerhafte separate Prüfbrücke (Host noch offen) | [Bereitstellung und Live-Abnahme](docs/PETRAPLAN-DEPLOY.md), [Rootless-Dienst, TLS und Host-Proof](worker/petraplan/deploy/) |
 | Sicherer Remote-Pilot (deaktiviert) | [Bereitstellungsgrenzen](docs/PETRAPLAN-REMOTE-PILOT.md), [API](app/api/mila/petraplan/remote/route.ts), [Host-Gateway](worker/petraplan/host/) |
 | Gegenproben | [tests/](tests/) |
 
@@ -90,6 +91,7 @@ Keine Geheimnisse ins Repository schreiben. Kein fremdes oder unautorisiertes Da
 - [x] [Echter Hybrid-/PDF-A-Lauf: 16/16 Gegenproben bestanden](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52930106241), zwei positive PDF-Fälle fachlich zu prüfen; Prüfgrenzen gelten weiter
 - [x] Authentifizierten, hash- und HMAC-gebundenen Pilot-Transport sowie E-Rechnung-Oberfläche vorbereitet, standardmäßig deaktiviert
 - [x] [Echte signierte Loopback-/Docker-Gegenprobe bestanden](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52931136465)
+- [x] Übernehmbaren dauerhaften Host-Aufbau mit Rootless-Docker, Systemd, TLS-Vorlage und zweifacher synthetischer Abnahme vorbereitet; Preview-Modus erlaubt exakt zwei gepinnte Dateien
 - [ ] Geeigneten dauerhaften Worker-Host auswählen, einrichten und härten; Transport über TLS und Netlify mit fiktiven Dateien abnehmen
 - [ ] Datenschutz-/Betriebsabnahme, Pilotkonto explizit freischalten; bis dahin keine echten Rechnungen hochladen
 

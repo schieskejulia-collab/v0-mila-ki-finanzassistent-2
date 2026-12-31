@@ -3,13 +3,14 @@ import { sha256 } from '../../../lib/petraplan/petraplan-local-runner.mjs'
 import { safeResult } from '../../../lib/petraplan/standalone-check.mjs'
 import { WORKER_PATH, MAX_REMOTE_BYTES, MAX_REMOTE_RESULT, SKEW_MS, validKey, checkRequestProof, sign, validIsolation, boundedBody } from '../../../lib/petraplan/remote-protocol.mjs'
 const error=(status,code)=>Response.json({success:false,code,releaseAllowed:false},{status,headers:{'cache-control':'no-store'}})
-export function makeWorkerGateway({key,inspect,now=Date.now}){
+export function makeWorkerGateway({key,inspect,allowHash=()=>true,now=Date.now}){
   if(!validKey(key)||typeof inspect!=='function')throw Error('GATEWAY_NOT_CONFIGURED')
   let busy=false;const used=new Map()
   return async req=>{
     const url=new URL(req.url)
     if(req.method!=='POST'||url.pathname!==WORKER_PATH||url.search||req.headers.get('content-type')!=='application/octet-stream')return error(404,'NOT_FOUND')
     let p;try{p=checkRequestProof(req.headers,key,now())}catch{return error(401,'UNAUTHORIZED')}
+    if(!allowHash(p.hash))return error(403,'FIXTURE_ONLY')
     for(const [k,v] of used)if(v<now())used.delete(k)
     if(used.has(p.nonce))return error(409,'REPLAY')
     if(busy||used.size>=1000)return error(429,'WORKER_BUSY')

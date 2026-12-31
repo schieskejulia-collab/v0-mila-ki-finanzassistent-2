@@ -43,3 +43,54 @@ test('browser calls remote endpoint only explicitly, server retains user/project
  const route=await readFile(new URL('../app/api/mila/petraplan/remote/route.ts',import.meta.url),'utf8')
  assert.match(page,/remoteAvailable=\{!!remoteConfig\(process\.env\)\}/);assert.match(ui,/onClick=\{\(\) => void checkPetraPlan\(\)\}/);assert.match(route,/requireSupabaseUser/);assert.match(route,/auth\.user\?\.id === cfg\.pilot/);assert.doesNotMatch(ui,/MILA_PETRAPLAN_WORKER_KEY/);assert.doesNotMatch(route,/storage\.|supabase-admin/)
 })
+
+test('fixture preview must be exact configured HTTPS Netlify origin with matching context; production cannot use previews',()=>{
+ const preview='https://deploy-preview-7--gregarious-centaur-08c8e0.netlify.app'
+ const fixture={...env,CONTEXT:'deploy-preview',MILA_PETRAPLAN_REMOTE_MODE:'fixture',MILA_PETRAPLAN_UI_ORIGIN:preview}
+ assert.equal(remoteConfig(fixture)?.fixtureOnly,true)
+ const runtimeOnly={...fixture,CONTEXT:undefined,NETLIFY:undefined,MILA_PETRAPLAN_NETLIFY_CONTEXT:'deploy-preview'}
+ assert.equal(remoteConfig(runtimeOnly)?.fixtureOnly,true)
+ for(const patch of [{CONTEXT:'production'},{MILA_PETRAPLAN_NETLIFY_CONTEXT:'production'},{MILA_PETRAPLAN_UI_ORIGIN:'https://mila.example.invalid'},{MILA_PETRAPLAN_UI_ORIGIN:preview+':8443'},{MILA_PETRAPLAN_UI_ORIGIN:preview+'.example.invalid'},{NETLIFY:'false'}])assert.equal(remoteConfig({...fixture,...patch}),null)
+ assert.equal(remoteConfig({...env,MILA_PETRAPLAN_UI_ORIGIN:preview}),null)
+ assert.equal(remoteConfig({...env,CONTEXT:undefined,NETLIFY:undefined}),null)
+ assert.equal(remoteConfig({...env,MILA_PETRAPLAN_REMOTE_MODE:'typo'}),null)
+})
+
+test('only two exact fixture hashes pass both client and gateway when fixture-only',async()=>{
+ const {PILOT_FIXTURES,isPilotFixtureHash}=await import('../lib/petraplan/pilot-fixtures.mjs')
+ assert.equal(Object.keys(PILOT_FIXTURES).length,2)
+ let fetched=false,called=false
+ await assert.rejects(inspectRemoteInvoice(bytes,{...remoteConfig(env),fixtureOnly:true},{fetcher:()=>{fetched=true;throw Error('UNEXPECTED_NETWORK')},now}),/REMOTE_FIXTURE_ONLY/)
+ assert.equal(fetched,false)
+ const g=makeWorkerGateway({key,now,allowHash:isPilotFixtureHash,inspect:async b=>{called=true;return result(b,{pdfaAccepted:true,hybridMatched:true,pdfaReportSha256:H,manualVisualConfirmationRequired:true})}})
+ assert.equal((await g(req())).status,403)
+ assert.equal(called,false)
+ for(const [name,hash] of Object.entries(PILOT_FIXTURES)){
+  const content=await readFile(new URL('../worker/petraplan/fixtures/'+name,import.meta.url))
+  assert.equal(sha256(content),hash);assert.equal(isPilotFixtureHash(hash),true)
+  const altered=Buffer.from(content);altered[100]^=1
+  assert.equal((await g(req(requestProof(key,altered,ts),altered))).status,403)
+  const actual=await g(req(requestProof(key,content,ts),content))
+  assert.equal(actual.status,200);assert.equal(called,true)
+ }
+})
+test('rootless launcher uses a fixed owned private Unix socket, never fallback',async()=>{
+ const {dockerExecutionEnv}=await import('../worker/petraplan/host/isolated-launch.mjs')
+ const stat=p=>({isDirectory:()=>p==='/run/user/1001',isSocket:()=>p==='/run/user/1001/docker.sock',uid:1001,mode:0o700})
+ const opt={rootless:true,uid:1001,home:'/home/mila',stat}
+ assert.equal(dockerExecutionEnv(opt).DOCKER_HOST,'unix:///run/user/1001/docker.sock')
+ assert.throws(()=>dockerExecutionEnv({...opt,uid:0}),/ROOTLESS_USER_REQUIRED/)
+ assert.throws(()=>dockerExecutionEnv({...opt,stat:p=>({...stat(p),uid:0})}),/ROOTLESS_SOCKET_REQUIRED/)
+ assert.throws(()=>dockerExecutionEnv({...opt,stat:p=>({...stat(p),mode:0o755})}),/ROOTLESS_SOCKET_REQUIRED/)
+ assert.throws(()=>dockerExecutionEnv({...opt,stat:()=>{throw Error('socket absent')}}),/socket absent/)
+})
+test('persistent host deployment has a private rootless unit and bounded TLS proxy',async()=>{
+ const {execFileSync}=await import('node:child_process')
+ const root=new URL('../worker/petraplan/deploy/',import.meta.url)
+ const service=await readFile(new URL('mila-petraplan.service',root),'utf8')
+ assert.match(service,/Requires=docker.service/);assert.match(service,/MILA_WORKER_ROOTLESS=1/);assert.match(service,/Restart=on-failure/);assert.match(service,/LimitCORE=0/)
+ const script=new URL('render-nginx.sh',root)
+ const nginx=execFileSync('bash',[script.pathname,'worker.example.invalid'],{encoding:'utf8'})
+ assert.match(nginx,/server_name worker.example.invalid;/);assert.doesNotMatch(nginx,/__FQDN__/);assert.match(nginx,/client_max_body_size 4m/);assert.match(nginx,/proxy_request_buffering off/);assert.match(nginx,/access_log off/);assert.match(nginx,/client_body_temp_path \/dev\/shm\//);assert.match(nginx,/proxy_pass http:\/\/127\.0\.0\.1:8787/)
+ assert.throws(()=>execFileSync('bash',[script.pathname,'evil.test; include /tmp/x'],{stdio:'ignore'}))
+})

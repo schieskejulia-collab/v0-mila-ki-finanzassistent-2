@@ -1,0 +1,22 @@
+[Unit]
+Description=Mila PetraPlan isolated one-document gateway
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/mila-petraplan
+EnvironmentFile=%h/.config/mila-petraplan/worker.env
+Environment=MILA_WORKER_ROOTLESS=1
+ExecStart=/usr/bin/node /opt/mila-petraplan/worker/petraplan/host/server.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=55
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+StandardOutput=null
+StandardError=journal
+
+[Install]
+WantedBy=default.target

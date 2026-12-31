@@ -20,7 +20,11 @@ concurrency:
 
 jobs:
   isolated-worker:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FileCheck, Upload, Loader2 } from 'lucide-react'
 import { useFinanceAccount } from '@/components/finance-access'
 import { supabase } from '@/lib/supabase'
+import { isPilotFixtureHash } from '@/lib/petraplan/pilot-fixtures.mjs'
 import { inspectFinanceFile, MAX_FINANCE_FILE_BYTES, type FinanceCheckMode, type FinanceFileResult } from '@/lib/finance-file-check'
 
 type Selected = { file: File; check: FinanceFileResult; hash: string }
@@ -26,7 +27,7 @@ function display(value: unknown): string {
   return 'Nicht erkannt'
 }
 
-export function FinanceDocumentCheck({ mode, remoteAvailable = false }: { mode: FinanceCheckMode; remoteAvailable?: boolean }) {
+export function FinanceDocumentCheck({ mode, remoteAvailable = false, remoteFixtureOnly = false }: { mode: FinanceCheckMode; remoteAvailable?: boolean; remoteFixtureOnly?: boolean }) {
   const account = useFinanceAccount()
   const invoice = mode === 'invoice'
   const [selected, setSelected] = useState<Selected | null>(null)
@@ -59,7 +60,7 @@ export function FinanceDocumentCheck({ mode, remoteAvailable = false }: { mode: 
   }
 
   async function scan() {
-    if (!selected || busy || selected.check.contentType === 'application/xml') return
+    if (remoteFixtureOnly || !selected || busy || selected.check.contentType === 'application/xml') return
     const candidate = selected
     if (candidate.check.contentType.startsWith('image/') && candidate.file.size > 4 * 1024 * 1024) {
       setError('Für das KI-Auslesen darf das Bild höchstens 4 MB groß sein. Bitte verkleinern.')
@@ -102,7 +103,7 @@ export function FinanceDocumentCheck({ mode, remoteAvailable = false }: { mode: 
   }
 
   async function checkPetraPlan() {
-    if (!invoice || !remoteAvailable || !selected || busy || selected.file.size > REMOTE_LIMIT) return
+    if (!invoice || !remoteAvailable || !selected || busy || selected.file.size > REMOTE_LIMIT || (remoteFixtureOnly && !isPilotFixtureHash(selected.hash))) return
     const candidate = selected, id = ++sequence.current, controller = new AbortController()
     request.current?.abort(); request.current = controller
     setBusy(true); setProof(null); setError('')
@@ -160,11 +161,11 @@ export function FinanceDocumentCheck({ mode, remoteAvailable = false }: { mode: 
           <p className="mt-3 text-xs leading-5 text-slate-500">Ohne ausdrücklichen Prüf- oder Ausleseauftrag bleibt die Datei im Browser. Mila speichert sie hier nicht und ordnet sie keiner alten Akte zu.</p>
           {invoice && remoteAvailable && (
             <div className="mt-5 border-t pt-4">
-              <p className="text-xs leading-5 text-slate-500">Pilot: Die Originaldatei wird ausschließlich für die Prüfung an den gesonderten Worker übertragen. Maximal 4 MB, nur freigegebene Testunterlagen. Keine automatische Speicherung, Zahlung oder Freigabe.</p>
-              <button type="button" disabled={busy || selected.file.size > REMOTE_LIMIT} onClick={() => void checkPetraPlan()} className="mt-3 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">PetraPlan-Prüfung starten</button>
+              <p className="text-xs leading-5 text-slate-500">{remoteFixtureOnly ? 'Live-Abnahme: ausschließlich die zwei hinterlegten fiktiven Testrechnungen.' : 'Pilot: nur freigegebene Testunterlagen.'} Die Originaldatei wird ausschließlich zur Prüfung an den gesonderten Worker übertragen. Keine automatische Speicherung, Zahlung oder Freigabe.</p>
+              <button type="button" disabled={busy || selected.file.size > REMOTE_LIMIT || (remoteFixtureOnly && !isPilotFixtureHash(selected.hash))} onClick={() => void checkPetraPlan()} className="mt-3 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">PetraPlan-Prüfung starten</button>
             </div>
           )}
-          {selected.check.contentType !== 'application/xml' && (
+          {!remoteFixtureOnly && selected.check.contentType !== 'application/xml' && (
             <div className="mt-5 border-t pt-4">
               <p className="text-xs leading-5 text-slate-500">Optional: Beim KI-Auslesen wird der PDF-Text bzw. das Bild an Groq übermittelt. Nur ausdrücklich dafür freigegebene Testunterlagen verwenden.</p>
               <button type="button" disabled={busy} onClick={() => void scan()} className="mt-3 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">KI-Auslesen starten</button>
