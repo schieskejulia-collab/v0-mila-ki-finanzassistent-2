@@ -76,8 +76,8 @@ Keine Geheimnisse ins Repository schreiben. Kein fremdes oder unautorisiertes Da
 - [x] Eigenständige Finanzoberfläche ohne aktiven VA-Arbeitsplatz
 - [x] Lokale Dateiformat-Vorprüfung, Fingerabdruck, optionales KI-Auslesen
 - [x] Vorhandenen PetraPlan-Runner übernommen und eigenständige lokale, geschützte Dateischnittstelle vorbereitet; ausschließlich synthetische Gegenproben
-- [x] Getrennten Ein-Dokument-Docker-Worker mit gepinnten KoSIT-Ressourcen, Ressourcenlimits und Fail-Closed-Startprüfung vorbereitet; synthetische CI-Gegenproben definiert
-- [ ] Tatsächlichen Docker-/KoSIT-Prüflauf nachweisen und sicheren dauerhaften Worker-Host abnehmen; erst dann E-Rechnungsmaske anschließen
+- [x] Getrennten Ein-Dokument-Docker-Worker mit gepinnten KoSIT-Ressourcen, Ressourcenlimits und Fail-Closed-Startprüfung vorbereitet; [echter Docker-/KoSIT-Lauf: sechs von sechs Gegenproben bestanden](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52910965287)
+- [ ] Sicheren dauerhaften Worker-Host abnehmen; erst dann E-Rechnungsmaske anschließen
 - [ ] Vollständige technische Nachweise für XRechnung/ZUGFeRD/KoSIT und Rechenregeln einschließlich hybrider PDF/A-Belege
 - [ ] Produktiver, authentifizierter Transport zum isolierten Parser und dokumentgebundene Prüfergebnisse
 - [ ] Authentifizierte Ende-zu-Ende-Tests, Sicherheits- und Datenschutzabnahme

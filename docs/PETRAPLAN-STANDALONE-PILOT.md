@@ -45,8 +45,21 @@ docker build -f worker/petraplan/Dockerfile -t mila-petraplan-worker:test .
 python3 worker/petraplan/proof.py
 ```
 
-Die erfolgreiche Ausführung ist separat in den CI-Protokollen nachzuweisen. Das Image ist nicht als produktiver Dienst eingerichtet. Keine Rechnung aus der Netlify-Oberfläche wird damit verarbeitet.
+### Nachgewiesener Teststand 31.12.2026
+
+[GitHub Actions – Lauf 52910965287](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52910965287) am Code-Commit `2bcefcebd5e0f5b7ec77d0516e7ba7f48f72d202`: **6/6 Gegenproben bestanden**, bei jedem Containerlauf 11/11 erforderliche Isolationsmerkmale bestätigt. Die 91 lokalen Tests bestanden ebenfalls. Im vorangegangenen Testlauf blockierte der Worker wegen nicht lesbarer Regelressourcen; ausschließlich die Lesbarkeit der öffentlich hash-geprüften Ressourcen wurde korrigiert, ohne zusätzliche Laufzeitprivilegien.
+
+| Gegenprobe | KoSIT | Gesamtentscheidung / Beobachtung |
+| --- | --- | --- |
+| Öffentliches UBL-Beispiel | akzeptiert | BLOCKED (lokale USt-ID-Formatregel) |
+| Öffentliches CII-Beispiel | akzeptiert | BLOCKED (lokale USt-ID-Formatregel) |
+| UBL mit absichtlich falschem Zahlbetrag | abgelehnt | KOSIT_REJECTED |
+| Defektes XML | nicht ausgeführt | INPUT_OR_OCR_ERROR |
+| Synthetisches PDF mit passendem CII-Zahlbetrag | XML akzeptiert | BLOCKED (lokale USt-ID-Formatregel), kein Betragswiderspruch |
+| Synthetisches PDF mit abweichendem sichtbaren Zahlbetrag und identischem CII-Anhang | XML akzeptiert | BLOCKED, PDF_XML_PAYABLE_DIFFERENT |
+
+Die Ergebnisse belegen den technischen Validatorlauf sowie die gezielte OCR-Zahlbetragsgegenprobe. Sie belegen weder ein gesamthaft positives Ergebnis für eine reale Rechnung noch eine vollständige ZUGFeRD-/PDF-A-Prüfung. Das Image ist nicht als produktiver Dienst eingerichtet. Keine Rechnung aus der Netlify-Oberfläche wird damit verarbeitet.
 
 ## Nächster Schritt
 
-Den tatsächlichen Prüfstandlauf nachweisen, vollständige Hybrid-/PDF-A-Evidenz ergänzen, einen gesonderten dauerhaft verfügbaren Worker-Host mit sicherem Datenpfad abnehmen und erst dann die bestehende E-Rechnungsmaske über eine geschützte, hash-gebundene Schnittstelle verbinden. Kein VA-Arbeitsplatz, keine Mandantenpflicht und kein Schreibzugriff als Voraussetzung.
+Vollständige Hybrid-/PDF-A-Evidenz ergänzen, einen gesonderten dauerhaft verfügbaren Worker-Host mit sicherem Datenpfad abnehmen und erst dann die bestehende E-Rechnungsmaske über eine geschützte, hash-gebundene Schnittstelle verbinden. Kein VA-Arbeitsplatz, keine Mandantenpflicht und kein Schreibzugriff als Voraussetzung.
