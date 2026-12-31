@@ -23,7 +23,7 @@ Die aktuelle Entwicklungsvorschau findest du über den Netlify-Check des [Entwur
 ## So funktioniert die Prüfung
 
 1. Datei auswählen (höchstens 10 MB).
-2. Dateityp und Dateikopf bzw. XML-Hülle werden im Browser vorgeprüft. Ein SHA-256-Fingerabdruck identifiziert die ausgewählten Bytes.
+2. Dateityp und Dateikopf bzw. XML-Hülle werden im Browser vorgeprüft. Unterstützt sind UTF-8, BOM-/Signatur-erkanntes UTF-16 sowie ausdrücklich deklarierte ISO-8859-1-/Windows-1252-Dateien. Kommentare und Processing Instructions im Prolog werden nicht ausgeführt; DTD/Entity-Definitionen und widersprüchliche oder unbekannte Kodierungen werden weiterhin abgelehnt. Die XML-Deklaration für ASCII-kompatible Kodierungen muss in den ersten 4096 Bytes vollständig lesbar sein. Ein SHA-256-Fingerabdruck identifiziert die unveränderten Originalbytes.
 3. Bei PDF oder geeigneten Belegbildern kann der Nutzer ausdrücklich eine KI-Auslesung anfordern. Bei PDF wird extrahierter Text, bei Bildern der Bildinhalt an Groq übermittelt. Bild-Auslesung ist auf 4 MB begrenzt.
 4. Ergebnisse sind Hinweise und unverbindliche Vorschläge. Dateien und Prüfergebnisse werden über diese neuen Oberflächen nicht in der alten Datenbank gespeichert.
 
@@ -74,7 +74,7 @@ Keine Geheimnisse ins Repository schreiben. Kein fremdes oder unautorisiertes Da
 
 ## Was bereits nachweislich funktioniert (31.12.2026)
 
-- **100/100 lokale Tests**: Eingangsgrenzen, Authentifizierung, Originalhash, Signatur, Replay- und Fehlerpfade (teilweise simulierte Dienste).
+- **111/111 lokale Tests** (einschließlich optionalem synthetischen Test mit echtem lokalem Motor und fehlenden Validatorressourcen; ohne diese lokale Konfiguration 110 bestanden, 1 optionaler Test übersprungen). Eingangsgrenzen, Authentifizierung, Originalhash, Signatur, Replay- und Fehlerpfade (teilweise simulierte Dienste). Elf neue Gegenproben zu den Gitar-Hinweisen: zehn schlugen vor der Korrektur fehl und alle bestehen danach. Benachrichtigungsereignisse während laufender Abfragen werden zusammengefasst und nachgeholt; nach SUBSCRIBED wird der Zähler erneut abgeglichen. Der alte VA-Arbeitsplatz bleibt ausgeblendet.
 - **16/16 echte Container-Gegenproben**, darunter zwei fiktive PDF/A-3b-Rechnungen mit akzeptiertem KoSIT-Nachweis und übereinstimmenden geprüften Hybridfeldern.
 - **Echte signierte Loopback-Anfrage** an den unveränderlichen Docker-Worker erfolgreich: unautorisierte Anfrage abgelehnt, signierte Anfrage verarbeitet, Originalhash und bereinigtes Ergebnis zurück, keine Freigabe.
 - [Gemeinsamer CI-Nachweis](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52931136465) am Codecommit `6021bff3bb7a86ea806d642bdcf80edd23b26b0a`. Netlify-Build der Entwicklungsvorschau erfolgreich. Kein dauerhafter Worker-Host, keine Aktivierung der Onlineprüfung und keine TLS-/Netlify-Ende-zu-Ende-Abnahme.
@@ -82,6 +82,7 @@ Keine Geheimnisse ins Repository schreiben. Kein fremdes oder unautorisiertes Da
 ## Nächste Schritte: PetraPlan-Prüfmotor
 
 - [x] Eigenständige Finanzoberfläche ohne aktiven VA-Arbeitsplatz
+- [x] Vier offene Gitar-Befunde zur XML-Hülle und zum Benachrichtigungszähler im Code korrigiert und mit Regressionstests belegt; Bot-Nachprüfung separat.
 - [x] Lokale Dateiformat-Vorprüfung, Fingerabdruck, optionales KI-Auslesen
 - [x] Vorhandenen PetraPlan-Runner übernommen und eigenständige lokale, geschützte Dateischnittstelle vorbereitet; ausschließlich synthetische Gegenproben
 - [x] Getrennten Ein-Dokument-Docker-Worker mit gepinnten KoSIT-Ressourcen, Ressourcenlimits und Fail-Closed-Startprüfung vorbereitet; [echter Docker-/KoSIT-Lauf: sechs von sechs Gegenproben bestanden](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52910965287)

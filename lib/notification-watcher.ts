@@ -13,20 +13,24 @@ export function watchUnreadNotifications(
   let channel: RealtimeChannel | undefined
   let fallback: ReturnType<typeof setInterval> | undefined
   let inFlight = false
+  let dirty = false
 
   async function refresh() {
-    if (!active || inFlight) return
+    if (!active) return
+    if (inFlight) { dirty = true; return }
     inFlight = true
     try {
       const { count, error } = await client
         .from('notifications')
         .select('id', { count: 'exact', head: true })
         .is('read_at', null)
-      if (active && !error) onUnread(count ?? 0)
+      if (active && !error && !dirty) onUnread(count ?? 0)
     } catch {
       // A temporary notification failure must not take down the workspace.
     } finally {
       inFlight = false
+      // Coalesce overlapping events, then fetch the latest count once more.
+      if (dirty && active) { dirty = false; void refresh() }
     }
   }
 
@@ -49,7 +53,8 @@ export function watchUnreadNotifications(
       .subscribe((status) => {
         if (!active) return
         if (status === 'SUBSCRIBED') {
-          if (fallback !== undefined) void refresh()
+          // Reconcile initial failures and changes during subscription setup.
+          void refresh()
           stopFallback()
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           startFallback()
@@ -62,6 +67,7 @@ export function watchUnreadNotifications(
 
   return () => {
     active = false
+    dirty = false
     stopFallback()
     if (channel) {
       try {

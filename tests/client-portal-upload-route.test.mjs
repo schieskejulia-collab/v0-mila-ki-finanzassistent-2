@@ -128,3 +128,27 @@ test('fake PDF, JPEG, PNG and WebP are all rejected before storage', async () =>
     assert.equal(calls.inserts.length,0)
   }
 })
+
+test('legacy-encoded XML and PI survive the HTTP intake with identical original bytes', async () => {
+  const original=Buffer.from('<?xml version="1.0" encoding="ISO-8859-1"?><?xml-stylesheet type="text/xsl" href="https://example.invalid/synthetic.xsl"?><Invoice><Name>Müller</Name></Invoice>', 'latin1')
+  const {route,calls}=mock()
+  const response=await route(request('muster.xml',original,'application/octet-stream'))
+  assert.equal(response.status,200)
+  assert.deepEqual(Buffer.from(calls.uploads[0].bytes),original)
+  assert.equal(calls.inserts.length,1)
+  assert.equal(calls.uploads[0].options.contentType,'application/xml')
+})
+
+test('legacy encoding cannot bypass a foreign case or dangerous XML restriction', async () => {
+  const original=Buffer.from('<?xml version="1.0" encoding="ISO-8859-1"?><?custom?><Invoice><Name>Müller</Name></Invoice>', 'latin1')
+  const wrong=mock({wrongCase:true})
+  assert.equal((await wrong.route(request('muster.xml',original,'text/xml'))).status,404)
+  assert.equal(wrong.calls.uploads.length,0)
+  const unsafe=Buffer.from('<?xml version="1.0" encoding="ISO-8859-1"?><?custom?><!DOCTYPE Invoice [<!ENTITY x "ü">]><Invoice>&x;</Invoice>','latin1')
+  const good=mock()
+  const response=await good.route(request('unsafe.xml',unsafe,'text/xml'))
+  assert.equal(response.status,400)
+  assert.match((await response.json()).error,/ISO-8859-1/)
+  assert.equal(good.calls.uploads.length,0)
+  assert.equal(good.calls.inserts.length,0)
+})

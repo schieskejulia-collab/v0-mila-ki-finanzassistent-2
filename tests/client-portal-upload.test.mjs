@@ -72,3 +72,56 @@ test('file content signatures match only the declared format', async () => {
     assert.equal(hasMatchingUploadContent(new Uint8Array(),type),false)
   }
 })
+
+test('declared legacy German XML encodings accept real non-ASCII bytes, not a UTF-8 guess', () => {
+  const latin1 = Buffer.from('<?xml version="1.0" encoding="ISO-8859-1"?><Invoice><Name>Müller &amp; Söhne</Name></Invoice>', 'latin1')
+  const cp1252 = Buffer.concat([Buffer.from("<?xml version='1.0' encoding='windows-1252' standalone='yes'?><Invoice><Text>Preis: 25 ", 'ascii'), Buffer.from([0x80]), Buffer.from('</Text></Invoice>')])
+  for (const original of [latin1, cp1252]) {
+    const before = Buffer.from(original)
+    assert.equal(hasSafeXmlEnvelope(original), true)
+    assert.deepEqual(original, before)
+  }
+  assert.equal(hasSafeXmlEnvelope(Buffer.from('<Invoice>Müller</Invoice>', 'latin1')), false)
+})
+
+test('unsupported, contradictory or malformed XML encoding declarations fail closed', () => {
+  const le = s => Buffer.concat([Buffer.from([0xff,0xfe]), Buffer.from(s,'utf16le')])
+  const be = s => Buffer.concat([Buffer.from([0xfe,0xff]), Buffer.from(s,'utf16le').swap16()])
+  for (const input of [
+    utf8('<?xml version="1.0" encoding="UTF-32"?><Invoice/>'),
+    utf8('<?xml version="1.0" encoding="utf-16"?><Invoice/>'),
+    utf8('\uFEFF<?xml version="1.0" encoding="ISO-8859-1"?><Invoice/>'),
+    le('<?xml version="1.0" encoding="UTF-16BE"?><Invoice/>'),
+    be('<?xml version="1.0" encoding="UTF-8"?><Invoice/>'),
+    utf8('<?xml version="1.0" encoding="UTF-8" encoding="windows-1252"?><Invoice/>'),
+    utf8('<?xml version="1.0" encoding="UTF-8\'?><Invoice/>'),
+    utf8('<?xml version="1.0" ' + ' '.repeat(4100) + 'encoding="ISO-8859-1"?><Invoice/>'),
+  ]) assert.equal(hasSafeXmlEnvelope(input), false)
+  assert.equal(hasSafeXmlEnvelope(le('<?xml version="1.0" encoding="UTF-16"?><Invoice/>')),true)
+  assert.equal(hasSafeXmlEnvelope(be('<?xml version="1.0" encoding="UTF-16BE"?><Invoice/>')),true)
+})
+
+test('valid processing instructions and comments are skipped without interpretation', () => {
+  for (const input of [
+    '<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="https://example.invalid/invoice.xsl"?><Invoice/>',
+    '<!-- before --><?test?> <!-- after --> <?other instructions?> <ubl:Invoice/>',
+    "<?xml version='1.0' encoding='UTF-8' standalone='no'?>\r\n<?custom x?>\n<Invoice/>",
+  ]) assert.equal(hasSafeXmlEnvelope(utf8(input)),true)
+})
+
+test('processing instructions never bypass DTD, entity or declaration restrictions', () => {
+  for (const input of [
+    '<?test ?> <!DOCTYPE Invoice SYSTEM "https://example.invalid/dtd"><Invoice/>',
+    '<?test ?> <!ENTITY x SYSTEM "file:///synthetic.txt"><Invoice/>',
+    '<?xml version="1.0"?><?xml version="1.0"?><Invoice/>',
+    '<?XML version="1.0"?><Invoice/>',
+    '<?test no end <Invoice/>',
+    '<??><Invoice/>',
+    '<?123 invalid?><Invoice/>',
+    '<?test?><!DOCTYPE Invoice><Invoice/>',
+  ]) assert.equal(hasSafeXmlEnvelope(utf8(input)),false)
+  for (const encoding of ['ISO-8859-1','windows-1252']) {
+    const latin1 = Buffer.from(`<?xml version="1.0" encoding="${encoding}"?><?custom?><!DOCTYPE Invoice [<!ENTITY x "ü">]><Invoice>&x;</Invoice>`, 'latin1')
+    assert.equal(hasSafeXmlEnvelope(latin1),false)
+  }
+})

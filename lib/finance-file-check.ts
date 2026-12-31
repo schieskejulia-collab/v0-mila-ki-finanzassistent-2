@@ -16,7 +16,7 @@ export function inspectFinanceFile(mode: FinanceCheckMode, name: string, mime: s
   const contentType = clientUploadContentType(name, (!type || type === 'application/octet-stream') ? inferred : type)
   const permitted = mode === 'invoice' ? ['application/xml', 'application/pdf'] : ['application/pdf','image/jpeg','image/png','image/webp']
   if (!contentType || !permitted.includes(contentType)) throw new Error('Dieser Dateityp ist hier nicht vorgesehen.')
-  if (!hasMatchingUploadContent(bytes, contentType)) throw new Error('Dateiinhalt und Dateityp passen nicht zusammen oder die XML-Hülle ist nicht zugelassen.')
+  if (!hasMatchingUploadContent(bytes, contentType)) throw new Error(contentType === 'application/xml' ? 'XML-Hülle nicht lesbar oder nicht zulässig. Unterstützt: UTF-8, erkanntes UTF-16, deklariertes ISO-8859-1 oder Windows-1252; keine DTD/Entity-Definitionen.' : 'Dateiinhalt und Dateityp passen nicht zusammen.')
   if (contentType === 'application/xml') return { contentType, format: 'XML', notice: 'XML-Hülle erkannt. Wohlgeformtheit, Rechnungsstandard und Rechenregeln sind noch nicht validiert.' }
   if (contentType === 'application/pdf') return { contentType, format: 'PDF', notice: 'PDF-Dateikopf erkannt. Eingebettete XML-Daten sind noch nicht geprüft.' }
   return { contentType, format: contentType.slice(6).toUpperCase(), notice: 'Bildsignatur erkannt. Der Beleginhalt ist noch nicht geprüft.' }

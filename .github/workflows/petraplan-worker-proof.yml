@@ -29,8 +29,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Test worker boundary before running container
-        run: node --test tests/petraplan-worker-isolation.test.mjs tests/petraplan-remote.test.mjs
+      - name: Synthetic regression suite before running container
+        run: node --test tests/*.test.mjs
       - name: Turn off swap on this disposable CI runner only
         run: sudo swapoff -a
       - name: Build isolation-only worker with pinned KoSIT and veraPDF resources

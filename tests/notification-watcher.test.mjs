@@ -117,3 +117,89 @@ test('late refresh cannot update an unmounted bell',async()=>{
   await tick()
   assert.deepEqual(got,[])
 })
+
+// Drive result timing explicitly so an event can arrive while a database
+// snapshot is still pending. No real accounts or subscriptions.
+function deferredClient() {
+  const pending=[]
+  let statusCallback, changeCallback
+  const channel={
+    on(type,filter,cb) { changeCallback=cb; return this },
+    subscribe(cb) { statusCallback=cb; return this },
+  }
+  return {
+    pending, status:s=>statusCallback(s), change:()=>changeCallback(),
+    client:{
+      from() {return {select(){return this},is(){return new Promise((resolve,reject)=>pending.push({resolve,reject}))}}},
+      channel(){return channel},
+      async removeChannel(){return 'ok'},
+    },
+  }
+}
+
+test('overlapping notification events coalesce and refresh the latest count without publishing the stale snapshot',async()=>{
+  const fake=deferredClient()
+  const got=[]
+  const stop=watchUnreadNotifications(fake.client,n=>got.push(n))
+  try {
+    assert.equal(fake.pending.length,1)
+    fake.status('SUBSCRIBED')
+    fake.change()
+    fake.change()
+    assert.equal(fake.pending.length,1)
+    fake.pending[0].resolve({count:2,error:null})
+    await tick()
+    assert.equal(fake.pending.length,2)
+    assert.deepEqual(got,[])
+    fake.pending[1].resolve({count:7,error:null})
+    await tick()
+    assert.deepEqual(got,[7])
+    assert.equal(fake.pending.length,2)
+  } finally { stop() }
+})
+
+test('SUBSCRIBED reconciles an earlier failed initial count even without a realtime error',async()=>{
+  const fake=deferredClient()
+  const got=[]
+  const stop=watchUnreadNotifications(fake.client,n=>got.push(n))
+  try {
+    fake.pending[0].resolve({count:null,error:{message:'unavailable'}})
+    await tick()
+    assert.deepEqual(got,[])
+    fake.status('SUBSCRIBED')
+    assert.equal(fake.pending.length,2)
+    fake.pending[1].resolve({count:4,error:null})
+    await tick()
+    assert.deepEqual(got,[4])
+  } finally {stop()}
+})
+
+test('SUBSCRIBED while initial count is pending retries after initial failure',async()=>{
+  const fake=deferredClient()
+  const got=[]
+  const stop=watchUnreadNotifications(fake.client,n=>got.push(n))
+  try {
+    fake.status('SUBSCRIBED')
+    fake.pending[0].reject(Error('temporarily unavailable'))
+    await tick()
+    assert.equal(fake.pending.length,2)
+    fake.pending[1].resolve({count:6,error:null})
+    await tick()
+    assert.deepEqual(got,[6])
+  } finally {stop()}
+})
+
+test('unmount cancels queued refresh and ignores later subscription events',async()=>{
+  const fake=deferredClient()
+  const got=[]
+  const stop=watchUnreadNotifications(fake.client,n=>got.push(n))
+  fake.status('SUBSCRIBED')
+  fake.change()
+  stop()
+  fake.pending[0].resolve({count:5,error:null})
+  await tick()
+  fake.change()
+  fake.status('SUBSCRIBED')
+  assert.equal(fake.pending.length,1)
+  assert.deepEqual(got,[])
+})

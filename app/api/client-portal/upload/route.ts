@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     const storagePath = `${link.user_id}/${link.client_id}/${crypto.randomUUID()}-${filename}`
     const bytes = new Uint8Array(await file.arrayBuffer())
     if (!hasMatchingUploadContent(bytes, contentType)) {
-      return NextResponse.json({ error: isXml ? 'XML-Datei nicht lesbar oder nicht zulässig. Unterstützt werden UTF-8 und UTF-16 ohne DTD/Entity-Definitionen.' : 'Dateiinhalt passt nicht zum angegebenen Dateityp.' }, { status: 400 })
+      return NextResponse.json({ error: isXml ? 'XML-Datei nicht lesbar oder nicht zulässig. Unterstützt werden UTF-8, erkanntes UTF-16 sowie deklariertes ISO-8859-1 oder Windows-1252 ohne DTD/Entity-Definitionen.' : 'Dateiinhalt passt nicht zum angegebenen Dateityp.' }, { status: 400 })
     }
 
     const { error: uploadError } = await admin.storage

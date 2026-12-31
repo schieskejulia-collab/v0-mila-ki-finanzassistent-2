@@ -60,3 +60,9 @@ test('legacy UI redirects do not stand in for API authorization',async () => {
   assert.match(s,/crypto.subtle.digest\('SHA-256'/)
   assert.ok(!s.includes('supabase.from('))
 })
+
+test('standalone finance preflight shares safe legacy-encoding and PI intake, not validator claims', () => {
+  const original=Buffer.from('<?xml version="1.0" encoding="ISO-8859-1"?><?test?><Invoice><Name>Müller</Name></Invoice>', 'latin1')
+  assert.match(inspectFinanceFile('invoice','invoice.xml','',original).notice,/noch nicht validiert/)
+  assert.throws(()=>inspectFinanceFile('invoice','invoice.xml','',bytes('<?xml version="1.0" encoding="UTF-32"?><Invoice/>')),/ISO-8859-1/)
+})
