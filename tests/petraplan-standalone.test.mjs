@@ -63,7 +63,7 @@ test('simulated accepted XML/XML and PDF decisions remain review-only; PDF needs
   const m=mock({inspect:positive}),r=await m.handler(request());assert.equal(r.status,200);assert.equal((await r.json()).data.releaseAllowed,false)
   const pdf=Buffer.from('%PDF-1.7')
   assert.equal((await m.handler(request(pdf,'application/pdf'))).status,502)
-  assert.equal((await mock({inspect:b=>({...positive(b),pdfaReportSha256:H,manualVisualConfirmationRequired:true})}).handler(request(pdf,'application/pdf'))).status,200)
+  assert.equal((await mock({inspect:b=>({...positive(b),pdfaReportSha256:H,pdfaAccepted:true,hybridMatched:true,manualVisualConfirmationRequired:true})}).handler(request(pdf,'application/pdf'))).status,200)
 })
 test('new API requires worker isolation and ephemeral RAM workspace; never uses VA storage or admin',async()=>{
   const s=await readFile(new URL('../app/api/mila/petraplan/standalone/route.ts',import.meta.url),'utf8')

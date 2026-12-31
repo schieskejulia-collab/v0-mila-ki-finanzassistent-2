@@ -1,0 +1,12 @@
+{
+  "valid-xrechnung.pdf": "45c1a736996bbb1ad8be968d18b6b8f481f110b335308d4bc5e69dc8149a07e2",
+  "valid-facturx-en16931.pdf": "5ecfb07a54d52378fd9ccc80dd875816f5b969e3bbf3bf6e591059a742e4ee6f",
+  "visible-amount-conflict.pdf": "4698dcdf2a62e3d73fa6919ac0ecadbde6f3120d7c7e8af678578888ca3cd96a",
+  "visible-bank-conflict.pdf": "4006264724737e9be3c018797ab42fc96a6c0e8a6d2d23cf9a0be01ae7e7348d",
+  "metadata-name-conflict.pdf": "afc8bf5ed0ef501b6fd0b3ca37786e64777eeb543486ef10ca346c42b792d1aa",
+  "ordinary-pdf-with-xml.pdf": "defb39cde0ade8eb2074028163f9ac7cd2d83fa26b1b9ba4e2e3ce6ed1bf4acf",
+  "duplicate-attachment.pdf": "789b0956b14328e6b5c0192f3c4e5438d124175f721766afddeab94c82a530f1",
+  "no-association.pdf": "bfe2bae598b5e69024cf4dd799ec933588391bf969e0bec35ffa4145ce9bbbed",
+  "no-xml.pdf": "6fb78dca6ace0c7d8fd35acbabbf65d641eaf85d392ee86d3d65aed156aaada2",
+  "ambiguous-amount.pdf": "cbb49d83eb136a3781e0f2e7dcac88aabbc858ba481c140911d00dc7c1146e4a"
+}

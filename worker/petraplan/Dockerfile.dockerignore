@@ -10,3 +10,5 @@
 !lib/petraplan/
 !lib/petraplan/petraplan-local-runner.mjs
 !lib/petraplan/petraplan-workspace.mjs
+
+!worker/petraplan/install-verapdf.py

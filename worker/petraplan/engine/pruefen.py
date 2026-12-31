@@ -90,7 +90,7 @@ def setup(root):
     print("Regelstand bereit:",root)
 
 
-def check(source, resources, out, references=()):
+def check(source, resources, out, references=(), verapdf_jar=None):
     r = {"version":VERSION, "timestampUTC":datetime.now(timezone.utc).isoformat(),
          "inputName":source.name, "inputSha256":None, "pdfEvidence":None,
          "technicalEvidence":None, "projection":None, "resourceVerification":False,
@@ -113,6 +113,13 @@ def check(source, resources, out, references=()):
         return r
     evidence = None
     extra = []
+    if r["pdfEvidence"]:
+        from backend.ingestion.hybrid_pdf import check_container, verify_pdfa
+        r["hybridEvidence"] = check_container(data,xml,projection,r["pdfEvidence"])
+        r["pdfaEvidence"] = verify_pdfa(data,verapdf_jar)
+        extra.extend(r["hybridEvidence"]["codes"])
+        if not r["pdfaEvidence"]["accepted"]:
+            extra.append(r["pdfaEvidence"]["code"])
     try:
         jar, scenarios = verify_resources(resources)
         r["resourceVerification"] = True
@@ -191,7 +198,12 @@ def write_report(r, path):
     if pdf:
         heading("PDF/XML-Gegenprobe: nur Zahlbetrag")
         p("XML-Zahlbetrag: "+str(pdf.get("xmlPayable"))+" | OCR-Kandidaten: "+short(json.dumps(pdf.get("candidates"),ensure_ascii=False),350))
-        p("Ergebnis: "+PDF_STATUS.get(pdf["status"],pdf["status"])+". Visuelle Kontrolle zwingend; keine Prüfung sämtlicher Sichtfelder oder PDF/A-Konformität.")
+        p("Ergebnis: "+PDF_STATUS.get(pdf["status"],pdf["status"])+". Visuelle Kontrolle zwingend; keine Prüfung sämtlicher Sichtfelder.")
+        hybrid=r.get("hybridEvidence") or {}
+        pdfa=r.get("pdfaEvidence") or {}
+        p("Hybrid-Struktur / EUR / IBAN-Sichtvergleich: "+str(hybrid.get("status","nicht geprüft")))
+        p("PDF/A-3b (veraPDF): "+("akzeptiert" if pdfa.get("accepted") else str(pdfa.get("code","nicht geprüft"))))
+        p("Kein ZUGFeRD-Zertifikat; Sichtprüfung weiterer Felder zwingend.")
     heading("Sperren und Hinweise")
     blockers=r["decision"]["blockers"]
     for b in blockers[:24]:p(short(b,420))
@@ -231,13 +243,14 @@ def main():
     c.add_argument("file",type=Path)
     c.add_argument("--resources",type=Path,default=ROOT/"resources")
     c.add_argument("--out",type=Path,default=ROOT/"ergebnisse")
+    c.add_argument("--verapdf-jar",type=Path,help="Absoluter Pfad zur signaturgeprüften und gepinnten veraPDF-1.28.2-CLI-JAR (bei PDF zwingend)")
     c.add_argument("--reference",type=Path,action="append",default=[],help="Explizit ausgewählte frühere XML-Rechnung zum Vergleich; wiederholbar")
     args=parser.parse_args()
     if args.cmd=="setup":
         setup(args.resources.resolve());return 0
     args.out.mkdir(parents=True,exist_ok=True)
     out=Path(tempfile.mkdtemp(prefix="pruefung-",dir=args.out))
-    r=check(args.file,args.resources,out,args.reference)
+    r=check(args.file,args.resources,out,args.reference,args.verapdf_jar)
     (out/"pruefbericht.json").write_text(json.dumps(r,ensure_ascii=False,indent=2),encoding="utf-8")
     try:
         write_report(r,out/"pruefbericht.pdf")

@@ -1,7 +1,7 @@
 """Extract the sole recognized invoice attachment and inspect rendered pages."""
 
 import csv
-from io import StringIO
+from io import StringIO, BytesIO
 import json
 from decimal import Decimal
 from hashlib import sha256
@@ -14,12 +14,12 @@ import fitz
 
 from .invoice import InvoiceInputError, project_invoice, read_limited
 
-INVOICE_ATTACHMENTS = {"factur-x.xml", "zugferd-invoice.xml", "zugferd.xml"}
+INVOICE_ATTACHMENTS = {"factur-x.xml", "zugferd-invoice.xml", "zugferd.xml", "xrechnung.xml"}
 LABELS = (("zahlbetrag",), ("amount", "due"), ("net", "a", "payer"), ("net", "à", "payer"))
-AMOUNT = re.compile(r"^\s*([+-]?(?:\d{1,3}(?:[. ]\d{3})*,\d{2}|\d+\.\d{2}))\s*(?:€|EUR)?\s*$")
+AMOUNT = re.compile(r"^\s*([+-]?(?:\d{1,3}(?:[. ]\d{3})*,\d{2}|\d+\.\d{2}))\s*(€|EUR)?\s*$")
 
 
-def visible_amount(tsv, page):
+def ocr_lines(tsv):
     words = [
         (row["text"], int(row["left"]), int(row["top"]), int(row["width"]), int(row["height"]))
         for row in csv.DictReader(StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE)
@@ -36,9 +36,14 @@ def visible_amount(tsv, page):
                 break
         else:
             lines.append([word])
-    evidence = []
     for line in lines:
         line.sort(key=lambda w: w[1])
+    return lines
+
+
+def visible_amount(tsv, page):
+    evidence = []
+    for line in ocr_lines(tsv):
         tokens = [word[0].casefold().rstrip(":") for word in line]
         labels = [(i, i + len(label)) for i in range(len(tokens)) for label in LABELS
                   if tuple(tokens[i:i + len(label)]) == label
@@ -59,10 +64,19 @@ def visible_amount(tsv, page):
                     value = match[1]
                     if "," in value:
                         value = value.replace(".", "").replace(" ", "").replace(",", ".")
-                    values.append(value)
+                    values.append((value, "EUR" if match[2] in {"EUR", "€"} else None))
                 end += consumed
-            evidence.extend({"page": page, "amount": value} for value in values or [None])
+            evidence.extend({"page": page, "amount": value, "currency": currency} for value, currency in values or [(None,None)])
     return evidence
+
+
+def visible_ibans(tsv, page):
+    result=[]
+    for line in ocr_lines(tsv):
+        text=" ".join(w[0] for w in line).upper()
+        for match in re.finditer(r"(?<![A-Z0-9])DE[0-9]{2}(?: ?[0-9]){18}(?![A-Z0-9])",text):
+            result.append({"page":page,"iban":match.group().replace(" ","")})
+    return result
 
 
 def inspect(pdf):
@@ -72,15 +86,28 @@ def inspect(pdf):
         names = [name for name in document.embfile_names() if name.lower() in INVOICE_ATTACHMENTS]
         if len(names) != 1:
             raise InvoiceInputError("Exactly one recognized embedded invoice XML is required")
-        if document.embfile_info(names[0])["size"] > 8 * 1024 * 1024:
-            raise InvoiceInputError("Embedded XML exceeds the size limit")
+        try:
+            size = document.embfile_info(names[0])["size"]
+        except UnicodeEncodeError:
+            # MuPDF 1.26.6 may try to encode an arbitrary binary /CheckSum as UTF-8.
+            # Do not silently skip the size control; independently confirm via pypdf.
+            from pypdf import PdfReader
+            matching = [a for a in PdfReader(BytesIO(pdf), strict=True).attachment_list if a.name == names[0]]
+            if len(matching) != 1:
+                raise InvoiceInputError("Embedded file size could not be established")
+            size = matching[0].size
+        if not isinstance(size, int) or not 1 <= size <= 8 * 1024 * 1024:
+            raise InvoiceInputError("Embedded XML exceeds the size limit or lacks a size")
         xml = document.embfile_get(names[0])
+        if len(xml) != size or len(xml)>8*1024*1024:
+            raise InvoiceInputError("Embedded file size disagrees with actual bytes")
         source = project_invoice(xml)
         if source["syntax"] != "CII":
             raise InvoiceInputError("Embedded invoice must be CII")
         values = source["fields"]["BT-115"]["values"]
         expected = values[0]["original"] if source["fields"]["BT-115"]["status"] == "observed" else None
         evidence = []
+        iban_evidence = []
         for number, page in enumerate(document, start=1):
             width, height = page.rect.width, page.rect.height
             if not 1 <= width <= 900 or not 1 <= height <= 1250:
@@ -90,7 +117,9 @@ def inspect(pdf):
                 ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "11", "tsv"],
                 input=image, capture_output=True, check=True, timeout=15,
             )
-            evidence.extend(visible_amount(completed.stdout.decode("utf-8"), number))
+            tsv=completed.stdout.decode("utf-8")
+            evidence.extend(visible_amount(tsv, number))
+            iban_evidence.extend(visible_ibans(tsv, number))
         if expected is None or len(evidence) != 1 or evidence[0]["amount"] is None:
             result = "NOT_COMPARABLE"
         elif Decimal(evidence[0]["amount"]) != Decimal(expected):
@@ -104,6 +133,9 @@ def inspect(pdf):
             "status": result,
             "xmlPayable": expected,
             "candidates": evidence,
+            "ibanCandidates":iban_evidence,
+            "attachmentName":names[0],
+            "xmlSha256":sha256(xml).hexdigest(),
         }
 
 

@@ -32,7 +32,7 @@ def run(label, data):
     assert d["releaseAllowed"] is False and d["requiresApproval"] is True
     assert d["status"] in {"BLOCKED", "READY_FOR_REVIEW"}
     assert bool(d["blockerCodes"]) == (d["status"] == "BLOCKED")
-    print(json.dumps({"case":label, "status":d["status"], "technicalAccepted":d["technicalAccepted"], "resourceVerification":d["resourceVerification"], "blockers":d["blockerCodes"], "reportSha256":d["reportSha256"], "kositReportSha256":d["kositReportSha256"], "isolation":result["isolation"]}), flush=True)
+    print(json.dumps({"case":label, "status":d["status"], "technicalAccepted":d["technicalAccepted"], "resourceVerification":d["resourceVerification"], "blockers":d["blockerCodes"], "reportSha256":d["reportSha256"], "kositReportSha256":d["kositReportSha256"], "pdfaAccepted":d.get("pdfaAccepted"), "hybridMatched":d.get("hybridMatched"), "pdfaReportSha256":d.get("pdfaReportSha256"), "isolation":result["isolation"]}), flush=True)
     return d
 
 def technical(d,accepted):
@@ -66,7 +66,34 @@ def main():
             assert "PDF_XML_PAYABLE_DIFFERENT" in d["blockerCodes"]
         else:
             assert "PDF_XML_PAYABLE_DIFFERENT" not in d["blockerCodes"]
-    print("All six one-document container checks passed; no release authority.",flush=True)
+    # Exact fixtures from the archived, generated V0.5 hybrid pilot, not invoices from users.
+    pins=json.loads((ROOT/'fixtures/sha256.json').read_text())
+    cases=[
+        ('valid-xrechnung',True,True,None),
+        ('valid-facturx-en16931',True,True,None),
+        ('visible-amount-conflict',True,False,'PDF_XML_PAYABLE_DIFFERENT'),
+        ('visible-bank-conflict',True,False,'HYBRID_VISIBLE_IBAN_UNCLEAR_OR_DIFFERENT'),
+        ('metadata-name-conflict',True,False,'HYBRID_XMP_CONFLICT'),
+        ('ordinary-pdf-with-xml',False,False,'PDFA_NOT_COMPLIANT'),
+        ('duplicate-attachment',None,None,'INPUT_OR_OCR_ERROR'),
+        ('no-association',False,False,'HYBRID_CONTAINER_UNSUPPORTED'),
+        ('no-xml',None,None,'INPUT_OR_OCR_ERROR'),
+        ('ambiguous-amount',True,False,'PDF_XML_PAYABLE_NOT_COMPARABLE'),
+    ]
+    assert set(pins)=={label+'.pdf' for label,_,_,_ in cases}
+    for label,pdfa,hybrid,blocker in cases:
+        name=label+'.pdf'; data=(ROOT/'fixtures'/name).read_bytes()
+        assert hashlib.sha256(data).hexdigest()==pins[name]
+        d=run('archived-'+label,data)
+        assert d.get('pdfaAccepted') is pdfa and d.get('hybridMatched') is hybrid,label
+        if pdfa is not None:
+            technical(d,True)
+            assert len(d.get('pdfaReportSha256',''))==64,label
+        if blocker:
+            assert d['status']=='BLOCKED' and blocker in d['blockerCodes'],label
+        else:
+            assert d['status']=='READY_FOR_REVIEW' and d['manualVisualConfirmationRequired'] is True,label
+    print('All sixteen one-document container checks passed; no release authority.',flush=True)
 
 if __name__=="__main__":
     main()

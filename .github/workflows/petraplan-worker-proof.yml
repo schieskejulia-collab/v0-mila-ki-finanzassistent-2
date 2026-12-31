@@ -19,7 +19,7 @@ concurrency:
 jobs:
   isolated-worker:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,7 +31,7 @@ jobs:
         run: node --test tests/petraplan-worker-isolation.test.mjs
       - name: Turn off swap on this disposable CI runner only
         run: sudo swapoff -a
-      - name: Build isolation-only worker with pinned KoSIT resources
+      - name: Build isolation-only worker with pinned KoSIT and veraPDF resources
         run: docker build -f worker/petraplan/Dockerfile -t mila-petraplan-worker:test .
-      - name: Real KoSIT and PDF/XML synthetic counterchecks
+      - name: Real KoSIT, veraPDF and PDF/XML synthetic counterchecks
         run: python3 worker/petraplan/proof.py

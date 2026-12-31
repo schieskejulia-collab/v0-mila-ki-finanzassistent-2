@@ -31,3 +31,19 @@ test('exact official SHA pins and rule-file count preserved',async()=>{
   assert.equal(m.configuration.files.length,97)
   assert.ok(m.configuration.files.every(x=>/^[a-f0-9]{64}$/.test(x.sha256)))
 })
+
+test('archived PDF/A resources pinned to exact release and installed JAR',async()=>{
+  const s=await readFile(new URL('../worker/petraplan/install-verapdf.py',import.meta.url),'utf8')
+  for(const pin of ['d1693a5f0bf0997180f6d97e8a5568b0cf39e27eee338d439c8adb58435c1e89','442bf0d7f53f9ce30caa7b4d350ca9b0d86084b8cafe60ed4e6d67778a597c22','13DD102B4DD69354D12DE5A83184863278B17FE7'])assert.ok(s.includes(pin))
+  assert.ok(s.includes('VALIDSIG')&&s.includes('installer hash mismatch')&&s.includes('installed JAR hash mismatch'))
+})
+test('all preserved fictional PDF cases are hash-bound',async()=>{
+  const {sha256}=await import('../lib/petraplan/petraplan-local-runner.mjs')
+  const manifest=JSON.parse(await readFile(new URL('../worker/petraplan/fixtures/sha256.json',import.meta.url),'utf8'))
+  assert.equal(Object.keys(manifest).length,10)
+  for(const [name,hash] of Object.entries(manifest)){
+    const bytes=await readFile(new URL('../worker/petraplan/fixtures/'+name,import.meta.url))
+    assert.equal(sha256(bytes),hash)
+    assert.equal(bytes.subarray(0,5).toString(),'%PDF-')
+  }
+})

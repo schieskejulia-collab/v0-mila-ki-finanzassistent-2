@@ -78,7 +78,8 @@ Keine Geheimnisse ins Repository schreiben. Kein fremdes oder unautorisiertes Da
 - [x] Vorhandenen PetraPlan-Runner übernommen und eigenständige lokale, geschützte Dateischnittstelle vorbereitet; ausschließlich synthetische Gegenproben
 - [x] Getrennten Ein-Dokument-Docker-Worker mit gepinnten KoSIT-Ressourcen, Ressourcenlimits und Fail-Closed-Startprüfung vorbereitet; [echter Docker-/KoSIT-Lauf: sechs von sechs Gegenproben bestanden](https://github.com/schieskejulia-collab/v0-mila-ki-finanzassistent-2/actions/runs/52910965287)
 - [ ] Sicheren dauerhaften Worker-Host abnehmen; erst dann E-Rechnungsmaske anschließen
-- [ ] Vollständige technische Nachweise für XRechnung/ZUGFeRD/KoSIT und Rechenregeln einschließlich hybrider PDF/A-Belege
+- [x] Archivierten Hybrid-Prüfmotor V1.3 übernommen, separaten PDF/A-3b-/CII-/OCR-Prüfpfad mit gepinntem veraPDF und zehn fiktiven Gegenproben vorbereitet
+- [ ] Erweiterten echten Hybrid-/PDF-A-Lauf nachweisen; Prüfgrenzen (keine Vollprüfung aller Sichtfelder, keine ZUGFeRD-Zertifizierung) gelten weiter
 - [ ] Produktiver, authentifizierter Transport zum isolierten Parser und dokumentgebundene Prüfergebnisse
 - [ ] Authentifizierte Ende-zu-Ende-Tests, Sicherheits- und Datenschutzabnahme
 

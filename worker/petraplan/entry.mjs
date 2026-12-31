@@ -22,6 +22,7 @@ try {
     engineRoot:'/opt/petraplan/engine',
     resources:'/opt/petraplan/resources',
     python:'/opt/invoice-python/bin/python',
+    verapdfJar:'/opt/verapdf/greenfield-apps-1.28.2.jar',
     requireRamWorkspace:true,
     timeoutMs:120000,
   })
