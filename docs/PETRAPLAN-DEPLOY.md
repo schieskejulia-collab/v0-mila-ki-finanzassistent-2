@@ -79,3 +79,36 @@ Neuen Preview-Deploy starten; Environment-Werte gelten erst für diesen Deploy. 
 Der Host und die Software bleiben erhalten, keine zweite Implementierung. Live-Abnahme ist noch keine Freigabe für echte Rechnungen. Erst nach geprüfter Datenschutz-/AVV-, Host- und Sicherheitsabnahme, expliziter Pilotfreigabe und Schlüsselrotation: Worker-Mode pilot, Produktionsvariablen mit `MILA_PETRAPLAN_REMOTE_MODE=pilot`, `MILA_PETRAPLAN_NETLIFY_CONTEXT=production` und genau einer autorisierten Pilot-UUID setzen. Frischen Produktionsdeploy prüfen; Preview deaktivieren. Vercel-Integration erst entfernen, wenn das Netlify-Rollback und alle erforderlichen GitHub-Checks bestätigt sind.
 
 **Aktueller Stand:** langlebige Konfiguration und Abnahmeskripte im Repo; kein neuer Host gebucht, keine produktiven Netlify-Variablen geändert. Rootless-Docker auf tatsächlicher Architektur, HTTPS und Mila-Live-E2E werden am eingerichteten Host nachgewiesen. 
+
+
+## Gemeinsames Image – zweite, getrennt aktivierbare XML-Schnittstelle
+
+Integrationsstand, keine Freigabe zur Produktion. Vor Installation des
+Gateway-Dienstes exakt die gepinnte Quelle auf dem dedizierten Host
+materialisieren (`python3 worker/petraplan/materialize-engine.py worker/petraplan/engine`),
+danach `--verify-only` verwenden. Der systemd-Dienst prüft dies vor jedem Start.
+Das Image enthält dieselbe Quelle, und der Launcher verwendet für beide
+Modi exakt die konfigurierte unveränderliche Image-ID. Keine zweite Instanz
+und keine weiteren Host-Mounts. Die TLS-Proxy-Vorlage beschränkt beide Routen
+mit denselben Limits. Ohne `PETRAPLAN_CAPTURE_ENABLED=1` bleibt /v1/capture 404.
+
+Zusätzlich zum vorhandenen Mila-Schlüssel nur für die autorisierte
+PetraPlan-Fallaufnahme einen unabhängigen, zufälligen 32-Byte-HMAC-Schlüssel
+im Host-Environment konfigurieren: `PETRAPLAN_CAPTURE_KEY`.
+Im Fixture-Modus gelten ausschließlich die beiden hash-gepinnten
+öffentlichen XML-Fälle 0114-ubl.xml und 0114-uncefact.xml aus dem bestehenden
+Manifest; Milas zwei PDF-Fixtures bleiben unverändert. Im Pilotmodus ist
+der ursprüngliche Review-Rollen-/Fall-/Datenbank-Gate auf PetraPlans
+Serverseite zwingend. Für dessen Functions sind zusätzlich die vier
+in PetraPlans shared-invoice-engine.md genannten Shared-Capture-Variablen
+nötig. Niemals Schlüssel im Browser oder öffentliche Env-Variablen.
+
+Der XML-Belegpfad liefert die an Originalhash gebundene Projektion und
+Original-KoSIT-Berichtbytes, keine Freigabe. Die Vorprüfung liefert nur den
+erlaubten Befund. Keine Datenbank im Container oder Gateway. Die PDF-
+Fallaufnahme bleibt bewusst gesperrt, bis Original-XML und der vollständige
+PDF/A-Nachweis einen persistenten Vertrag besitzen. Kein Fallback in
+den alten Parser, wenn der neue Capture-Pfad ausgewählt wurde.
+Die bestehende CI prüft beide Modi am selben Image (inklusive
+Originalhash, echter KoSIT-Gegenprobe und Negativfällen); die
+authentifizierte Live-Abnahme der vorhandenen beiden Projekte bleibt Pflicht.

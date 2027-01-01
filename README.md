@@ -109,8 +109,22 @@ Worker-Tests die festgeschriebene Version materialisieren:
     python3 worker/petraplan/materialize-engine.py worker/petraplan/engine
     node --test tests/*.test.mjs
 
-Der Build bezieht dieselben neun Dateien anhand des exakten Commits und ihrer
+Der Build bezieht dieselben zehn Dateien anhand des exakten Commits und ihrer
 SHA-256-Werte; bei Abweichung stoppt er. Der erzeugte Ordner ist kein
 eigenständiger Quellstand und darf nicht erneut eingecheckt werden. Der
 isolierte Worker, die Signatur-/Replay-Grenze und das Freigabeverbot bleiben
 unverändert. Kein Host und keine Onlinefreischaltung durch diese Änderung.
+
+
+### Gemeinsamer isolierter Worker (XML-Fallaufnahme, Integrationsstand)
+
+Ein Image, zwei fest getrennte Modi: `/v1/check` für Milas reduzierte
+Vorprüfung und `/v1/capture` für Petras vorhandene autorisierte XML-Fallaufnahme.
+Der zweite Modus verwendet den schon vorhandenen exakten KoSIT-Prüfbeleg des
+strengen Runners, keinen weiteren Parser. Unabhängige HMAC-Schlüssel,
+eine gemeinsame Verarbeitungssperre, gepinnte Image-ID, unveränderter
+Freigabestopp. Kein automatischer Wechsel vom Prüf- zum Fallmodus.
+Der Host muss den generierten Quellstand vor dem Start materialisieren und
+verifizieren. Capture ist standardmäßig deaktiviert und noch nicht live
+abgenommen; PDF bleibt nur in der Vorprüfung dieses gemeinsamen Workers.
+Siehe [Host-Abnahme](docs/PETRAPLAN-DEPLOY.md).

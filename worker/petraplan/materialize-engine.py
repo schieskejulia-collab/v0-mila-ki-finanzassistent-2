@@ -18,6 +18,7 @@ FILES = {
     "pruefen.py": "pruefen.py",
     "scripts/invoice-worker/hybrid-requirements.txt": "requirements.txt",
     "tests/invoice-resources.json": "tests/invoice-resources.json",
+    "scripts/invoice-worker/shared-capture-protocol.mjs": "scripts/invoice-worker/shared-capture-protocol.mjs",
 }
 REPO = "schieskejulia-collab/petraplan"
 LIMIT = 128 * 1024

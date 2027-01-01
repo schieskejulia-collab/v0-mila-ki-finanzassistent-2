@@ -8,6 +8,7 @@ Type=simple
 WorkingDirectory=/opt/mila-petraplan
 EnvironmentFile=%h/.config/mila-petraplan/worker.env
 Environment=MILA_WORKER_ROOTLESS=1
+ExecStartPre=/usr/bin/python3 /opt/mila-petraplan/worker/petraplan/materialize-engine.py /opt/mila-petraplan/worker/petraplan/engine --verify-only
 ExecStart=/usr/bin/node /opt/mila-petraplan/worker/petraplan/host/server.mjs
 Restart=on-failure
 RestartSec=5

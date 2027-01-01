@@ -39,5 +39,21 @@ server {
         proxy_read_timeout 55s;
         proxy_pass http://127.0.0.1:8787;
     }
+    location = /v1/capture {
+        if ($request_method != POST) { return 404; }
+        limit_req zone=mila_petra_ip burst=4 nodelay;
+        limit_req zone=mila_petra_global burst=4 nodelay;
+        limit_conn mila_petra_conn 4;
+        proxy_http_version 1.1;
+        proxy_set_header Host 127.0.0.1:8787;
+        proxy_set_header Connection close;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_max_temp_file_size 0;
+        proxy_connect_timeout 3s;
+        proxy_send_timeout 20s;
+        proxy_read_timeout 55s;
+        proxy_pass http://127.0.0.1:8787;
+    }
     location / { return 404; }
 }

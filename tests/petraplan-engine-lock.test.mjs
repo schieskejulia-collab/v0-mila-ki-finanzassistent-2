@@ -13,7 +13,7 @@ test('generated, digest-pinned canonical engine verifies; changed or extra sourc
   const lock=JSON.parse(await readFile(join(worker,'engine-lock.json'),'utf8'))
   assert.match(lock.commit,/^[a-f0-9]{40}$/)
   assert.equal(lock.repository,'schieskejulia-collab/petraplan')
-  assert.equal(Object.keys(lock.files).length,9)
+  assert.equal(Object.keys(lock.files).length,10)
   const root=await mkdtemp(join(tmpdir(),'canonical-engine-test-'))
   try{
     const engine=join(root,'engine')
