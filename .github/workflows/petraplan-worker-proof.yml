@@ -5,6 +5,7 @@ on:
     paths:
       - 'worker/petraplan/**'
       - 'lib/petraplan/**'
+      - 'tests/petraplan-engine-lock.test.mjs'
       - 'tests/petraplan-worker-isolation.test.mjs'
       - 'tests/petraplan-remote.test.mjs'
       - 'app/api/mila/petraplan/remote/**'
@@ -33,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Materialize exact canonical source before tests
+        run: python3 worker/petraplan/materialize-engine.py worker/petraplan/engine
       - name: Synthetic regression suite before running container
         run: node --test tests/*.test.mjs
       - name: Turn off swap on this disposable CI runner only

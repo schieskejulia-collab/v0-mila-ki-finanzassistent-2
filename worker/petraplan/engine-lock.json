@@ -1,0 +1,15 @@
+{
+  "repository": "schieskejulia-collab/petraplan",
+  "commit": "edc020b73cb4981f05896d278f1b5ba2e24d03ea",
+  "files": {
+    "backend/ingestion/invoice.py": "ffa19d38e99b5ab896acaac80775e4ba88763b835f6fba84287a34e80d837193",
+    "backend/ingestion/invoice_duplicate_signals.py": "fbe393d10cd8231b642b315c130075b1c6712dc73919a077d05df1c7cc4eae62",
+    "backend/ingestion/invoice_pdf.py": "a95189ee950c8586223ca7ea5d990884719a73335f7ec9e792d079a62371d405",
+    "backend/ingestion/kosit_contract.py": "3c02e2bae0bba01deaa186d0a60b19b5bc304de842703c1380a446b053fbf7db",
+    "backend/ingestion/hybrid_pdf.py": "e73b352936c33986112a82ba169f88b4bf9954c61bdc3bce862f7ca00c7879cf",
+    "backend/ingestion/fachchecks.py": "deab7e0df9001314da14e30f7991c70b8d797437d7131960da9c9d43419ddcbb",
+    "pruefen.py": "65de30e3d4ed7e4caf3dae0eaf28d241b23ba616c2276b226c6a9eb17d121e69",
+    "scripts/invoice-worker/hybrid-requirements.txt": "2322e6a7521f828f20aae746c69883b93d9119030fb3b4c746bfe5cbab84d37e",
+    "tests/invoice-resources.json": "014ae1fcf253ee8e3c5ace969e4a70b5e5090d5fa9740a1f1e0ea4dd373baa1e"
+  }
+}

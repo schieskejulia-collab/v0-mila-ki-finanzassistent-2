@@ -100,3 +100,17 @@ Mila erklärt und bereitet vor. Die fachliche Entscheidung bleibt beim Menschen.
 ## Lizenz
 
 Copyright © Julia Schieske. Alle Rechte vorbehalten.
+
+### Gemeinsame PetraPlan-Engine (Integrationszweig)
+
+Die Engine-Quellen liegen ausschließlich im PetraPlan-Repository. Vor lokalen
+Worker-Tests die festgeschriebene Version materialisieren:
+
+    python3 worker/petraplan/materialize-engine.py worker/petraplan/engine
+    node --test tests/*.test.mjs
+
+Der Build bezieht dieselben neun Dateien anhand des exakten Commits und ihrer
+SHA-256-Werte; bei Abweichung stoppt er. Der erzeugte Ordner ist kein
+eigenständiger Quellstand und darf nicht erneut eingecheckt werden. Der
+isolierte Worker, die Signatur-/Replay-Grenze und das Freigabeverbot bleiben
+unverändert. Kein Host und keine Onlinefreischaltung durch diese Änderung.

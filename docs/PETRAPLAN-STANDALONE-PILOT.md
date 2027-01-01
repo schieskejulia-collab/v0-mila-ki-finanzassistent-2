@@ -24,7 +24,7 @@ Die Route bleibt in Produktions-, Vercel- und Netlify-Umgebungen deaktiviert. Si
 
 ## Gegenproben
 
-- Standard: `node --test tests/*.test.mjs` (simulierte Dienste, reale Eingangs-/Vertragsregeln, realer Fail-Closed-Konfigurationspfad).
+- Standard: zuerst `python3 worker/petraplan/materialize-engine.py worker/petraplan/engine` (kanonischer Commit und SHA-256-Lock), dann `node --test tests/*.test.mjs` (simulierte Dienste, reale Eingangs-/Vertragsregeln, realer Fail-Closed-Konfigurationspfad).
 - Optionales, ausdrücklich lokales synthetisches Regressionsexperiment: `TEST_PETRAPLAN_ROOT=/absoluter/lokaler/motor TEST_PETRAPLAN_PYTHON=/absolutes/python node --test tests/petraplan-standalone.test.mjs`. Der absichtlich unisolierte Testaufruf des Originalmotors ist ausschließlich in der generierten Testfixture enthalten, niemals in der HTTP-Route.
 - Gegenprobe 119,00 EUR eingebettetes XML vs. visuell 120,00 EUR erzeugt `PDF_XML_PAYABLE_DIFFERENT`; Kontroll-PDF mit visuell 119,00 EUR erzeugt diese Abweichung nicht. Beide bleiben ohne KoSIT-Regelressourcen BLOCKED, ohne Freigabe.
 

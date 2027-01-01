@@ -1,8 +1,8 @@
 **
 !worker/
 !worker/petraplan/
-!worker/petraplan/engine/
-!worker/petraplan/engine/**
+!worker/petraplan/engine-lock.json
+!worker/petraplan/materialize-engine.py
 !worker/petraplan/isolation.mjs
 !worker/petraplan/entry.mjs
 !worker/petraplan/make-hybrid.py

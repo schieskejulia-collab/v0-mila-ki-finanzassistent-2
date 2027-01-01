@@ -13,9 +13,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m venv /opt/invoice-python
 WORKDIR /opt/petraplan
-COPY worker/petraplan/engine/requirements.txt engine/requirements.txt
-RUN /opt/invoice-python/bin/pip install --no-cache-dir --only-binary=:all: -r engine/requirements.txt
-COPY worker/petraplan/engine/ engine/
+COPY worker/petraplan/engine-lock.json worker/petraplan/materialize-engine.py ./
+RUN python3 materialize-engine.py engine \
+    && python3 materialize-engine.py engine --verify-only \
+    && /opt/invoice-python/bin/pip install --no-cache-dir --only-binary=:all: -r engine/requirements.txt
 # The archived setup verifies the release JAR, ZIP and all 97 configuration files.
 RUN /opt/invoice-python/bin/python engine/pruefen.py setup --resources /opt/petraplan/resources \
     && chmod -R a+rX /opt/petraplan/resources
