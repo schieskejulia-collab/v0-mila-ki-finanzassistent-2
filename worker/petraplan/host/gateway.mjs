@@ -2,11 +2,11 @@
 import { sha256 } from '../../../lib/petraplan/petraplan-local-runner.mjs'
 import { safeResult } from '../../../lib/petraplan/standalone-check.mjs'
 import { WORKER_PATH, MAX_REMOTE_BYTES, MAX_REMOTE_RESULT, SKEW_MS, validKey, checkRequestProof, sign, validIsolation, boundedBody } from '../../../lib/petraplan/remote-protocol.mjs'
-import { CAPTURE_PATH,CAPTURE_LIMIT,CAPTURE_RESPONSE_LIMIT,isHash,validImage,isCaptureXML,checkCaptureRequest,captureSign,validateCaptureArtifact } from '../engine/scripts/invoice-worker/shared-capture-protocol.mjs'
+import { CAPTURE_PATH,CAPTURE_LIMIT,CAPTURE_RESPONSE_LIMIT,isHash,validImage,isCaptureInput,checkCaptureRequest,captureSign,validateCaptureArtifact } from '../engine/scripts/invoice-worker/shared-capture-protocol.mjs'
 const error=(status,code)=>Response.json({success:false,code,releaseAllowed:false},{status,headers:{'cache-control':'no-store'}})
 export function makeWorkerGateway({key,inspect,allowHash=()=>true,now=Date.now,capture=null}){
   if(!validKey(key)||typeof inspect!=='function')throw Error('GATEWAY_NOT_CONFIGURED')
-  if(capture&&(!isHash(capture.key)||capture.key===key||!validImage(capture.image)||typeof capture.inspect!=='function'||typeof capture.allowHash!=='function'))throw Error('CAPTURE_NOT_CONFIGURED')
+  if(capture&&(!isHash(capture.key)||capture.key===key||!validImage(capture.image)||typeof capture.inspect!=='function'||typeof capture.allowHash!=='function'||(capture.allowPdf!==undefined&&typeof capture.allowPdf!=='boolean')))throw Error('CAPTURE_NOT_CONFIGURED')
   let busy=false;const used=new Map()
   return async req=>{
     const url=new URL(req.url)
@@ -25,7 +25,7 @@ export function makeWorkerGateway({key,inspect,allowHash=()=>true,now=Date.now,c
     try{
       const bytes=await boundedBody(req.body,limit,Number(length))
       if(sha256(bytes)!==p.hash)return error(409,'INPUT_HASH_MISMATCH')
-      if(rawCapture&&!isCaptureXML(bytes))return error(415,'XML_CAPTURE_ONLY')
+      if(rawCapture&&!isCaptureInput(bytes,capture.allowPdf))return error(415,'CAPTURE_FORMAT_DISABLED')
       const result=await (rawCapture?capture.inspect(bytes):inspect(bytes))
       if(result?.success!==true||result.releaseAllowed!==false||!validIsolation(result.isolation))return error(503,'WORKER_ISOLATION_REQUIRED')
       if(rawCapture){

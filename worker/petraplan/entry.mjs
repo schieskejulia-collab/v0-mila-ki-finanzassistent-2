@@ -2,7 +2,7 @@
 // One container per document. The original runner runs only AFTER isolation
 // checks. The local HTTP route still requires its own separate bubblewrap guard.
 import { inspectIsolation } from './isolation.mjs'
-import { makeCaptureArtifact, isCaptureXML, CAPTURE_LIMIT } from './engine/scripts/invoice-worker/shared-capture-protocol.mjs'
+import { makeCaptureArtifact, isCaptureXML, isCapturePDF, CAPTURE_LIMIT } from './engine/scripts/invoice-worker/shared-capture-protocol.mjs'
 import { inspectLocalInvoice, MAX_INPUT_BYTES, sha256 } from './lib/petraplan-local-runner.mjs'
 const blocked=code=>({success:false,status:'BLOCKED',releaseAllowed:false,code})
 async function readOriginal(limit) {
@@ -18,11 +18,11 @@ async function readOriginal(limit) {
 }
 try {
   const mode=process.argv.slice(2)
-  if(mode.length>1||(mode.length===1&&mode[0]!=='capture-xml')) throw Error('INPUT_LIMIT')
-  const capture=mode[0]==='capture-xml'
+  if(mode.length>1||(mode.length===1&&!['capture-xml','capture-hybrid'].includes(mode[0]))) throw Error('INPUT_LIMIT')
+  const capture=mode.length===1
   const isolation=await inspectIsolation()
   const input=await readOriginal(capture?CAPTURE_LIMIT:MAX_INPUT_BYTES)
-  if(capture&&!isCaptureXML(input)) throw Error('INPUT_LIMIT')
+  if((mode[0]==='capture-xml'&&!isCaptureXML(input))||(mode[0]==='capture-hybrid'&&!isCapturePDF(input))) throw Error('INPUT_LIMIT')
   const result=await inspectLocalInvoice(input,{
     engineRoot:'/opt/petraplan/engine',
     resources:'/opt/petraplan/resources',

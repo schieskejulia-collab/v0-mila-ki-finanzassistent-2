@@ -112,3 +112,32 @@ den alten Parser, wenn der neue Capture-Pfad ausgewählt wurde.
 Die bestehende CI prüft beide Modi am selben Image (inklusive
 Originalhash, echter KoSIT-Gegenprobe und Negativfällen); die
 authentifizierte Live-Abnahme der vorhandenen beiden Projekte bleibt Pflicht.
+
+## Erweiterung 02.01.2027 – Hybrid-Nachweis auf demselben Image
+
+Die obige XML-Beschreibung dokumentiert den vorangegangenen Stand.
+Für strikt gebundene PDF-Fallaufnahme sind zusätzlich zur unveränderten
+XML-Konfiguration beide separat standardmäßig ausgeschalteten Schalter
+erforderlich: am Host `PETRAPLAN_CAPTURE_PDF_ENABLED=1`, auf Petras
+Server `PETRAPLAN_SHARED_CAPTURE_PDF_ENABLED=1`. Das bestehende
+`PETRAPLAN_PDF_TEST_UPLOADS=1`-Pilotgate bleibt notwendig. Der Host
+akzeptiert im Fixture-Modus dann auch die beiden bereits gepinnten
+PDF-Fixtures, nicht beliebige PDF-Dateien. Die reine Vorprüfung bleibt
+unverändert.
+
+Petra benötigt vor Aktivierung die explizit geprüfte Kandidatenmigration
+`20270102090000_invoice_hybrid_pdfa_evidence.sql` im Originalprojekt.
+`bridge_capture_hybrid_invoice_case` erzwingt den neuen Vertrag;
+ohne Migration schlägt Capture geschlossen fehl. Das bestehende
+Nachweisarchiv speichert Original-PDF, eingebettetes Original-XML,
+KoSIT- und veraPDF-Bericht; die strenge PDF/A-Variante erlaubt weder
+automatische Freigabe noch die alte visuelle Ausnahme. Identische
+Wiederholungen behalten die erste Beweiskette. Alle fachlichen und
+Berechtigungsgrenzen bleiben erhalten.
+
+Vor Live-Betrieb zusätzlich mit den beiden gepinnten PDF-Fixtures die
+authentifizierte Fallaufnahme, Abweisungen bei defekten Rohbelegen,
+Original- und Berichthashes im vorhandenen Archiv, Wiederholung,
+Leserechte und Freigabeverbot prüfen. Die Kandidatenmigration ist
+nicht produktiv angewendet; Hosting, TLS und Netlify sind nicht
+live abgenommen. Keine echten Kundendaten für diesen Nachweis.

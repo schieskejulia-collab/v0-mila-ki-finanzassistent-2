@@ -126,5 +126,17 @@ eine gemeinsame Verarbeitungssperre, gepinnte Image-ID, unveränderter
 Freigabestopp. Kein automatischer Wechsel vom Prüf- zum Fallmodus.
 Der Host muss den generierten Quellstand vor dem Start materialisieren und
 verifizieren. Capture ist standardmäßig deaktiviert und noch nicht live
-abgenommen; PDF bleibt nur in der Vorprüfung dieses gemeinsamen Workers.
+abgenommen. Im ursprünglichen XML-Integrationsstand blieb PDF auf die Vorprüfung begrenzt.
 Siehe [Host-Abnahme](docs/PETRAPLAN-DEPLOY.md).
+
+### Erweiterung vom 02.01.2027: Hybrid-Fallaufnahme
+
+Der gleiche gepinnte Worker kann jetzt optional auch eine PDF-Datei mit
+eingebettetem Rechnungs-XML in Petras bestehende Fallakte überführen. Der
+Capture-Modus signiert Original-PDF, exakt extrahiertes Original-XML,
+KoSIT- und veraPDF-Bericht mitsamt SHA-256-Nachweis. Die Vorprüfung bleibt
+davon unabhängig und gibt keine Rohbelege heraus. PDF-Capture ist
+standardmäßig deaktiviert und zusätzlich zur XML-Capture-Freigabe
+separat zu aktivieren. Petra benötigt die neue Nachweisspalte und die
+strenge RPC der Kandidatenmigration; kein stiller Rückfall auf Altlogik.
+Keine Freigabe, kein neuer Host und keine produktive Migration.

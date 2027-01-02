@@ -5,9 +5,9 @@ import {randomBytes} from 'node:crypto'
 import { MAX_REMOTE_BYTES, MAX_REMOTE_RESULT } from '../../../lib/petraplan/remote-protocol.mjs'
 import { CAPTURE_LIMIT, CAPTURE_RESPONSE_LIMIT } from '../engine/scripts/invoice-worker/shared-capture-protocol.mjs'
 export function argsFor(image,name,mode='summary'){
-  if(!['summary','capture-xml'].includes(mode))throw Error('WORKER_MODE_REQUIRED')
+  if(!['summary','capture-xml','capture-hybrid'].includes(mode))throw Error('WORKER_MODE_REQUIRED')
   if(!/^sha256:[a-f0-9]{64}$/.test(image)||!/^mila-petra-[a-f0-9]{32}$/.test(name))throw Error('WORKER_IMAGE_REQUIRED')
-  return ['run','--rm','--name',name,'-i','--pull','never','--log-driver','none','--network','none','--read-only','--cap-drop','ALL','--security-opt=no-new-privileges=true','--user','1000:1000','--memory','2g','--memory-swap','2g','--cpus','2','--pids-limit','128','--shm-size','256m','--tmpfs','/tmp:rw,noexec,nosuid,nodev,size=128m','--ulimit','core=0:0','--ulimit','nofile=256:256',image,...(mode==='capture-xml'?['capture-xml']:[])]
+  return ['run','--rm','--name',name,'-i','--pull','never','--log-driver','none','--network','none','--read-only','--cap-drop','ALL','--security-opt=no-new-privileges=true','--user','1000:1000','--memory','2g','--memory-swap','2g','--cpus','2','--pids-limit','128','--shm-size','256m','--tmpfs','/tmp:rw,noexec,nosuid,nodev,size=128m','--ulimit','core=0:0','--ulimit','nofile=256:256',image,...(mode==='summary'?[]:[mode])]
 }
 // Production uses only the dedicated user's rootless Unix socket. Never
 // accept a caller-supplied Docker endpoint or fall back to the root daemon.
@@ -30,7 +30,7 @@ export function assertRootlessHost(){
      readFileSync('/proc/swaps','utf8').trim().split('\n').length!==1)throw Error('ROOTLESS_HOST_NOT_READY')
 }
 export function launchIsolated(bytes,image,mode='summary'){
-  if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>(mode==='capture-xml'?CAPTURE_LIMIT:MAX_REMOTE_BYTES))throw Error('INPUT_LIMIT')
+  if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>(mode!=='summary'?CAPTURE_LIMIT:MAX_REMOTE_BYTES))throw Error('INPUT_LIMIT')
   const name='mila-petra-'+randomBytes(16).toString('hex'),args=argsFor(image,name,mode)
   // Dedicated host provisioned to access a trusted Docker daemon; no API-exposed socket.
   const env=dockerExecutionEnv()
@@ -39,7 +39,7 @@ export function launchIsolated(bytes,image,mode='summary'){
     const child=spawn('/usr/bin/docker',args,{env,stdio:['pipe','pipe','ignore']})
     const stop=()=>{stopped=true;child.kill('SIGKILL')}
     const timer=setTimeout(stop,45_000)
-    child.stdout.on('data',chunk=>{size+=chunk.length;if(size>(mode==='capture-xml'?CAPTURE_RESPONSE_LIMIT:MAX_REMOTE_RESULT))stop();else chunks.push(chunk)})
+    child.stdout.on('data',chunk=>{size+=chunk.length;if(size>(mode!=='summary'?CAPTURE_RESPONSE_LIMIT:MAX_REMOTE_RESULT))stop();else chunks.push(chunk)})
     child.stdin.on('error',stop)
     const finish=(code)=>{
       if(settled)return;settled=true;clearTimeout(timer)

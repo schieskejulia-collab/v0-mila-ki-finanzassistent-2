@@ -2,13 +2,14 @@ name: PetraPlan isolated worker proof
 
 on:
   push:
-    branches: ['integration/shared-runtime-mila-20270101']
+    branches: ['integration/hybrid-capture-mila-20270102']
   pull_request:
     paths:
       - 'worker/petraplan/**'
       - 'lib/petraplan/**'
       - 'tests/petraplan-engine-lock.test.mjs'
       - 'tests/petraplan-shared-runtime.test.mjs'
+      - 'tests/petraplan-hybrid-capture.test.mjs'
       - 'tests/petraplan-worker-isolation.test.mjs'
       - 'tests/petraplan-remote.test.mjs'
       - 'app/api/mila/petraplan/remote/**'
